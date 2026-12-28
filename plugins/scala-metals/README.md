@@ -27,14 +27,39 @@ system-property overrides are rejected rather than silently falling back.
 The client must advertise workspace/configuration. x64/Linux launch behavior
 is unchanged; ordinary JDK discovery and LSP features remain independent.
 
+**Current v0.4.0 downloads:** x64 Windows/Linux install
+`winc-scala-metals-0.4.0.zip` directly. ARM64 users manually install the
+combined plugin with automatic LSP startup disabled, extract their separate
+`winc-scala-metals-0.4.0-linux-arm64.zip` or
+`winc-scala-metals-0.4.0-windows-arm64.zip` runtime in a separate folder,
+then choose that actual absolute native executable using launcherPath
+and a native JDK. For Windows ARM64 specifically, select targetBuildTool=sbt,
+defaultBspToBuildTool=true, and sbtScript pointing to an official physical
+local no-space sbt.bat already on PATH. Keep local named-pipe BSP; not Bloop.
+The language-server log provides guidance if preflight is not satisfied.
+The Winc plugin title/description and setting description explicitly state
+the ARM64 limitation before configuration. Do not confuse x64 combined
+binaries with the separate native runtime.
+
 **Scope:** preflight validates user-selected local files/configuration;
 it cannot guarantee arbitrary existing `.bsp` metadata or custom build.sbt
 behavior. Use a fresh/synthetic project first and check the actual connected
 server is sbt/local. Never configure TCP as a workaround. When using a
 separately unpacked ARM64 runtime with the combined installer, call its
-actual native executable with `--check` (the combined command itself is
-x64). Market runtime layout still differs from combined; no official PR.
-See native CI and MARKET-STATUS.md for the actual acceptance status.
+actual native executable with `--check` and the same settings (the combined
+command itself is x64). For example (PowerShell, replace actual paths):
+
+    & C:/tools/metals-arm64/metals.exe --check --jdk=C:/tools/jdk-arm64 --setting:string:targetBuildTool=sbt --setting:boolean:defaultBspToBuildTool=true --setting:string:sbtScript=C:/tools/sbt/bin/sbt.bat
+
+[Native CI 52321802261](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52321802261):
+all four native jobs passed, including Windows ARM64 eight invalid-launch
+cases, real effective host override rejection, direct named-pipe import,
+6/6 semantic checks, independent sbt runMain42, and shutdown. x64 and
+Linux ARM64 Bloop integration also passed. The official pinned Registry
+validator now checks all four actual confirmed asset pins; Windows ARM64
+is conditional, with required setup, not default-Bloop compatible.
+Validation is not actual marketplace review or listing. No Registry PR or
+Winc GUI test was performed. See MARKET-STATUS.md for exact acceptance.
 
 ## v0.3.0 release package selection (historical)
 

@@ -1,4 +1,18 @@
-# Winc Registry preparation — Windows ARM64 conditional direct-only
+# Winc Registry preparation — v0.4.0 four verified architecture pins
+
+**Not submitted or listed in the marketplace.** The current draft pins all
+four architecture-specific archives, with clearly documented Windows ARM64
+direct sbt BSP-only preconditions. The native launcher now rejects invalid
+settings before Java and conflicting effective host settings during LSP.
+The verified native build and guard evidence allows the four-architecture
+official validator to pass; that is not a marketplace acceptance or GUI test.
+The Winc manifest's localized plugin description and native BSP setting
+explicitly flag Windows ARM64 direct-only; Bloop remains unavailable there.
+See [actual native CI](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52321802261)
+and README's v0.4.0 guidance. The x64 combined installer and dependency source
+supplement remain intact.
+
+## Historical v0.3.0 evidence (initially blocked)
 
 **Not submitted, not listed in the marketplace.** `plugins/scala-metals/plugin.json`
 currently pins the x64 and Linux ARM64 candidates. The actual pinned official validator

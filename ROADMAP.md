@@ -232,3 +232,16 @@ release. The GUI remains untested until a real graphical environment is used.
   rejection, true ARM64 direct sbt semantic suite and x64/Linux regressions.
   Combined x64 and original source supplement retained; market four-target
   pin only on verified native result, no PR.
+
+
+### Round 9 native acceptance
+- Actual four-platform CI #52321802261 all green; 8 wrong configuration cases
+  reject on ARM64 before JVM, live conflicting workspace configuration
+  aborts with guidance; native JNA, direct/local sbt and semantic 6/6 passed,
+  x64 and Linux Bloop regressions passed. No change to global environment.
+- Four verified platform pin set permitted with explicit Windows ARM64
+  direct-only setup in manifest/README and runtime guard. Actual official
+  schema/validator dry-run required again before release. No Registry PR.
+- Next independent proposal: Linux Bloop daemon lifecycle and safe user
+  cleanup options, distinguishing this session's daemon from shared or
+  unrelated Java processes; do not kill other workspaces.

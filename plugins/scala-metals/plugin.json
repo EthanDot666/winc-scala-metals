@@ -48,6 +48,11 @@
         "url": "https://github.com/EthanDot666/winc-scala-metals/releases/download/v0.4.0/winc-scala-metals-0.4.0-linux-arm64.zip",
         "size": 134527811,
         "sha256": "6528d4212570d6a4ec2bc9aa14718a9cfa537941bde57547e488c22f1de129a8"
+      },
+      "windows-arm64": {
+        "url": "https://github.com/EthanDot666/winc-scala-metals/releases/download/v0.4.0/winc-scala-metals-0.4.0-windows-arm64.zip",
+        "size": 134567631,
+        "sha256": "f7cbe1f36f54f1001d6c4283e31f459e7a1c3bbcd9dd7f0b90bb29090c0e96f2"
       }
     }
   },
