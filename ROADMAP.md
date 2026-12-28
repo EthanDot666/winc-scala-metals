@@ -151,3 +151,15 @@ release. The GUI remains untested until a real graphical environment is used.
 - Next separately announced goal: compare G1 with upstream Bloop ZGC options
   (explicit equal heap caps), idle 30/60/120s, real actual VM flags/GC,
   reactivation semantic requests and shutdown. Avoid changing defaults.
+
+## Round 7 — Feishu announcement confirmed (after verified lower-Xmx tradeoff)
+- Compare exact Bloop Rifle 2.1.2 upstream ZGC/uncommit options plus explicit
+  caps against the prior G1 control, same 1024/768 MiB maximum heaps, 128 MiB
+  initial heaps, 4 CPU and synthetic project. Verify actual flags and
+  collector (JDK21 live; independent JDK17 startup flags probe only).
+- Complete six initial semantic checks, restore successful compile/no error,
+  measure natural 0/30/60/120s working set without forced GC, re-run independent
+  six semantic checks on reactivation, user runMain, and normal stop 3/11s.
+  Private commit is optionally recorded but is not resident memory.
+- No production default changes or redundant release. Short synthetic sample
+  only; no guarantee of long-term memory return or larger project behavior.

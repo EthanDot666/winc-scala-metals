@@ -13,6 +13,8 @@ parser.add_argument("--metals-xms",type=int,default=128)
 parser.add_argument("--metals-xmx",type=int,default=1024)
 parser.add_argument("--bloop-xms",type=int,default=128)
 parser.add_argument("--bloop-xmx",type=int,default=768)
+parser.add_argument("--bloop-gc-profile",choices=["g1","upstream-zgc"],default="g1")
+parser.add_argument("--long-idle",action="store_true",help="Complete semantics, naturally idle for 120s, sample at 0/30/60/120, then re-run semantics")
 parser.add_argument("--verify-heap",action="store_true",help="Check the real JVM flags with jcmd on the current isolated process tree")
 parser.add_argument("--strict-low-heap",action="store_true",help="Do not start an additional user sbt JVM if reduced-heap assertions fail")
 parser.add_argument("--sbt-script",type=pathlib.Path,help="Explicit installed official sbt script (.bat on Windows)")
@@ -75,7 +77,12 @@ if a.use_env_proxy:
         subprocess.run([str(jdk/"bin/keytool"),"-importcert","-noprompt","-alias","configured-test-ca","-file",cert,"-keystore",str(store),"-storepass","changeit"],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         extra.extend([f"-Djavax.net.ssl.trustStore={store}","-Djavax.net.ssl.trustStorePassword=changeit"])
     env["JAVA_TOOL_OPTIONS"]+=" "+" ".join(extra)
+# Exact Bloop Rifle 2.1.2 hardCodedDefaultJavaOpts (from the bundled exact
+# upstream source classifier). Explicit heaps/CPU supplement the defaults;
+# Metals replaces the list rather than appending it automatically.
+upstream_bloop_options=["-Xss4m","-XX:MaxInlineLevel=20","-XX:+UseZGC","-XX:ZUncommitDelay=30","-XX:ZCollectionInterval=5","-XX:+IgnoreUnrecognizedVMOptions","-Dbloop.ignore-sig-int=true"]
 bloop_properties=[f"-Xms{a.bloop_xms}m",f"-Xmx{a.bloop_xmx}m","-XX:ActiveProcessorCount=4"]
+if a.bloop_gc_profile=="upstream-zgc":bloop_properties=upstream_bloop_options+bloop_properties
 args=[str(launcher),"--jdk="+str(jdk),f"--min-heap={a.metals_xms}",f"--max-heap={a.metals_xmx}","--setting:string:autoImportBuilds=initial","--setting:string:targetBuildTool=sbt",
       "--setting:boolean:defaultBspToBuildTool="+str(a.mode=="sbt").lower(),
       "--setting:boolean:inlayHints.inferredTypes.enable=true",
@@ -165,16 +172,16 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
         global snapshot_cache
         if windows:
             if time.monotonic()-snapshot_cache[0]<2:return snapshot_cache[1]
-            command="Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,WorkingSetSize,CommandLine,Name,CreationDate | ConvertTo-Json -Compress"
+            command="Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,WorkingSetSize,PrivatePageCount,CommandLine,Name,CreationDate | ConvertTo-Json -Compress"
             raw=subprocess.check_output(["powershell.exe","-NoProfile","-NonInteractive","-Command",command],encoding="utf-8",errors="replace",timeout=30)
             rows=json.loads(raw);rows=rows if isinstance(rows,list) else [rows]
-            tree={int(x["ProcessId"]):(int(x["ParentProcessId"]),int(x["WorkingSetSize"] or 0)//1024,x["CommandLine"] or "",x["Name"] or "",str(x.get("CreationDate"))) for x in rows}
+            tree={int(x["ProcessId"]):(int(x["ParentProcessId"]),int(x["WorkingSetSize"] or 0)//1024,x["CommandLine"] or "",x["Name"] or "",str(x.get("CreationDate")),int(x["PrivatePageCount"])//1024 if x.get("PrivatePageCount") is not None else None) for x in rows}
             snapshot_cache=(time.monotonic(),tree);return tree
         lines=subprocess.check_output(["ps","-eo","pid,ppid,rss,comm,args"],text=True).splitlines()[1:]
         tree={}
         for line in lines:
             parts=line.strip().split(maxsplit=4)
-            if len(parts)==5:tree[int(parts[0])]=(int(parts[1]),int(parts[2]),parts[4],parts[3],"")
+            if len(parts)==5:tree[int(parts[0])]=(int(parts[1]),int(parts[2]),parts[4],parts[3],"",None)
         return tree
     def memory():
         tree=process_snapshot()
@@ -183,7 +190,7 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
             found={pid for pid,(ppid,*_) in tree.items() if ppid in ours}
             changed=not found.issubset(ours);ours|=found
         # Include isolated daemon if it detached. Its command must carry this unique HOME.
-        for pid,(ppid,rss,cmd,name,birth) in tree.items():
+        for pid,(ppid,rss,cmd,name,birth,private_commit) in tree.items():
             java_process=name.lower() in ("java","java.exe","javaw.exe")
             # Track isolated detached JVMs by both unique work path and executable.
             identity=(name,birth,cmd)
@@ -192,7 +199,7 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
         result=[]
         for pid in sorted(ours):
             if pid not in tree:continue
-            ppid,rss,cmd,name,birth=tree[pid]
+            ppid,rss,cmd,name,birth,private_commit=tree[pid]
             known_processes[pid]=(name,birth,cmd)
             label="launcher" if pid==p.pid else "child ("+name+")"
             if name.lower() in ("java","java.exe","javaw.exe"):
@@ -201,9 +208,11 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
                 elif "xsbt.boot.Boot" in cmd and "-bsp" in cmd:label="sbt BSP relay JVM"
                 elif "sbt-launch.jar" in cmd or "sbt.xMain" in cmd or "xsbt.boot.Boot" in cmd:label="sbt build JVM"
                 else:label="other JVM"
-            result.append({"pid":pid,"parent_pid":ppid,"role":label,"rss_kib":rss})
+            row={"pid":pid,"parent_pid":ppid,"role":label,"rss_kib":rss}
+            if private_commit is not None:row["private_commit_kib"]=private_commit
+            result.append(row)
         return result
-    summary={"mode":a.mode,"platform":sys.platform,"memory_metric":"WorkingSetSize (KiB)" if windows else "RSS (KiB)","requested_heap_mib":{"metals":[a.metals_xms,a.metals_xmx],"bloop":[a.bloop_xms,a.bloop_xmx],"user_sbt":[128,768]},"bloop_jvm_properties":bloop_properties}
+    summary={"mode":a.mode,"platform":sys.platform,"memory_metric":"WorkingSetSize (KiB)" if windows else "RSS (KiB)","private_commit_metric":"Win32_Process.PrivatePageCount / 1024 (KiB; not resident)" if windows else None,"bloop_gc_profile":a.bloop_gc_profile,"long_idle":a.long_idle,"requested_heap_mib":{"metals":[a.metals_xms,a.metals_xmx],"bloop":[a.bloop_xms,a.bloop_xmx],"user_sbt":[128,768]},"bloop_jvm_properties":bloop_properties}
     def heap_probe(processes):
         results=[];expected={"Metals JVM":(a.metals_xms,a.metals_xmx),"Bloop JVM":(a.bloop_xms,a.bloop_xmx)}
         snapshot=process_snapshot()
@@ -214,7 +223,7 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
             if len(selected)!=1:
                 results.append({"role":role,"status":"missing or ambiguous JVM","count":len(selected),"verified":False});continue
             pid=selected[0]["pid"]
-            cmd=snapshot.get(pid,(0,0,"","",""))[2]
+            cmd=snapshot.get(pid,(0,0,"","","",None))[2]
             # Never log a complete command line or arbitrary -D options.
             heap_args=re.findall(r'(?<!\S)"?(-X(?:ms|mx)\d+[kKmMgG]?)',cmd)
             out={"role":role,"pid":pid,"command_heap_args":heap_args,"requested_initial_mib":xms,"requested_max_mib":xmx,"verified":False}
@@ -224,9 +233,19 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
                 flags=dict(re.findall(r'-(?:XX:)(InitialHeapSize|MaxHeapSize|SoftMaxHeapSize|ThreadStackSize|ActiveProcessorCount)=(\d+)',result.stdout))
                 out["actual_vm_flags"]={k:int(v) for k,v in flags.items()}
                 out["collectors"]=re.findall(r'-XX:\+(Use(?:G1|Z|Parallel|Serial|Shenandoah)GC)',result.stdout)
-                out["verified"]=result.returncode==0 and int(flags.get("InitialHeapSize",-1))==xms*1024*1024 and int(flags.get("MaxHeapSize",-1))==xmx*1024*1024
-                if not out["verified"]:out["status"]="actual heap could not be verified or differs"
-            except (OSError,subprocess.TimeoutExpired) as exc:out["status"]=type(exc).__name__
+                out["verified"]=result.returncode==0 and int(flags.get("InitialHeapSize",-1))==xms*1024*1024 and int(flags.get("MaxHeapSize",-1))==xmx*1024*1024 and int(flags.get("ActiveProcessorCount",-1))==4
+                # VM.flags without -all omits options whose value is default;
+                # capture only the narrow allowlist, not private configuration.
+                allflags=subprocess.run([str(jcmd),str(pid),"VM.flags","-all"],capture_output=True,text=True,errors="replace",timeout=25)
+                wanted="UseG1GC|UseZGC|ZUncommit|ZUncommitDelay|ZCollectionInterval|ThreadStackSize|MaxInlineLevel|IgnoreUnrecognizedVMOptions"
+                detailed=dict(re.findall(r"(?m)^\s*\S+\s+("+wanted+r")\s*:?=\s*(\S+)",allflags.stdout))
+                out["gc_flags"]=detailed;out["jcmd_all_exit"]=allflags.returncode
+                expected_gc="UseZGC" if role=="Bloop JVM" and a.bloop_gc_profile=="upstream-zgc" else "UseG1GC"
+                out["verified"]=out["verified"] and allflags.returncode==0 and detailed.get(expected_gc)=="true"
+                if expected_gc=="UseZGC":
+                    out["verified"]=out["verified"] and detailed.get("ZUncommit")=="true" and int(detailed.get("ZUncommitDelay","-1"))==30 and float(detailed.get("ZCollectionInterval","-1"))==5.0
+                if not out["verified"]:out["status"]="actual heap/GC/uncommit could not be verified or differs"
+            except (OSError,ValueError,subprocess.TimeoutExpired) as exc:out["status"]=type(exc).__name__;out["verified"]=False
             results.append(out)
         return results
     try:
@@ -290,21 +309,22 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
         # Demo.scala; that assertion was a test-position bug, not a server bug.
         call=position(4,"Library.twice",len("Library.")+1)
         failures=[]
+        request_offset=0;document_version=1;restore_offset=0;semantic_stage="initial"
         if a.verify_heap and not all(x["verified"] for x in summary["actual_heap_evidence"]):failures.append("actual_heap_verification")
         def semantic(name,test):
             try:
                 test();summary[name]="pass";print(name,"pass",flush=True)
             except Exception as e:
-                summary[name]="fail";summary[name+"_error"]=repr(e)[:1400];failures.append(name);print(name,"fail",repr(e)[:300],flush=True)
+                summary[name]="fail";summary[name+"_error"]=repr(e)[:1400];failures.append(semantic_stage+":"+name);print(name,"fail",repr(e)[:300],flush=True)
             check_oom((proj/".metals/metals.log").read_text(errors="replace"))
         logpath=proj/".metals/metals.log"
         def hover():
-            h=q(11,"textDocument/hover",{"textDocument":doc,"position":call})
+            h=q(11+request_offset,"textDocument/hover",{"textDocument":doc,"position":call})
             summary["hover_excerpt"]=str(h)[:1200]
             assert h and "twice" in str(h) and "Int" in str(h),h
         def cross_definition():
             before=logpath.stat().st_size
-            d=q(12,"textDocument/definition",{"textDocument":doc,"position":call})
+            d=q(12+request_offset,"textDocument/definition",{"textDocument":doc,"position":call})
             summary["cross_file_definition_response"]=d
             with logpath.open("rb") as f:f.seek(before);delta=f.read().decode(errors="replace")
             fallback="Trying to guess the definition" in delta or "empty definition using pc" in delta
@@ -312,23 +332,24 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
             assert d and "Library.scala" in str(d),d
         def dependency_definition():
             before=logpath.stat().st_size
-            d=q(13,"textDocument/definition",{"textDocument":doc,"position":position(2,"Component",2)})
+            d=q(13+request_offset,"textDocument/definition",{"textDocument":doc,"position":position(2,"Component",2)})
             summary["spinal_dependency_definition_response"]=d
             with logpath.open("rb") as f:f.seek(before);delta=f.read().decode(errors="replace")
             summary["spinal_dependency_definition_source"]="fallback logged" if "Trying to guess the definition" in delta or "empty definition using pc" in delta else "no fallback logged (specific source not established)"
             assert d and ("Component.scala" in str(d) or "Component.class" in str(d)),d
         def completion():
-            comp=q(14,"textDocument/completion",{"textDocument":doc,"position":position(5,"answer",3),"context":{"triggerKind":1}})
+            comp=q(14+request_offset,"textDocument/completion",{"textDocument":doc,"position":position(5,"answer",3),"context":{"triggerKind":1}})
             summary["completion_count"]=len(comp.get("items",[])) if isinstance(comp,dict) else len(comp or [])
             assert comp and "answer" in str(comp),str(comp)[:500]
         def inlays():
-            hints=q(15,"textDocument/inlayHint",{"textDocument":doc,"range":{"start":{"line":0,"character":0},"end":{"line":len(text.splitlines()),"character":0}}})
+            hints=q(15+request_offset,"textDocument/inlayHint",{"textDocument":doc,"range":{"start":{"line":0,"character":0},"end":{"line":len(text.splitlines()),"character":0}}})
             summary["inlay_count"]=len(hints or [])
             assert hints and "Int" in str(hints),hints
         def diagnostics():
+            global document_version,restore_offset
             bad=text.replace("val inferred = Library.answer","val inferred: String = Library.answer")
-            events.clear();demo.write_text(bad)
-            notify("textDocument/didChange",{"textDocument":{"uri":demo.as_uri(),"version":2},"contentChanges":[{"text":bad}]})
+            events.clear();demo.write_text(bad);document_version+=1
+            notify("textDocument/didChange",{"textDocument":{"uri":demo.as_uri(),"version":document_version},"contentChanges":[{"text":bad}]})
             notify("textDocument/didSave",{"textDocument":doc,"text":bad})
             try:
                 deadline=time.monotonic()+100;diagnostic=None
@@ -342,16 +363,58 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
                 if diagnostic:summary["type_mismatch_excerpt"]=diagnostic.get("message","")[:1000]
                 assert diagnostic,"missing type mismatch diagnostic"
             finally:
-                demo.write_text(text);notify("textDocument/didChange",{"textDocument":{"uri":demo.as_uri(),"version":3},"contentChanges":[{"text":text}]})
+                events.clear();restore_offset=logpath.stat().st_size;document_version+=1
+                demo.write_text(text);notify("textDocument/didChange",{"textDocument":{"uri":demo.as_uri(),"version":document_version},"contentChanges":[{"text":text}]})
                 notify("textDocument/didSave",{"textDocument":doc,"text":text})
-        for name,fn in [("hover",hover),("cross_file_definition",cross_definition),("spinal_dependency_definition",dependency_definition),("completion",completion),("inlay_hints",inlays),("diagnostics",diagnostics)]:semantic(name,fn)
+        semantic_tests=[("hover",hover),("cross_file_definition",cross_definition),("spinal_dependency_definition",dependency_definition),("completion",completion),("inlay_hints",inlays),("diagnostics",diagnostics)]
+        def semantic_snapshot():
+            prefixes=[name for name,_ in semantic_tests]+["diagnostic_notifications","type_mismatch_excerpt","inlay_count"]
+            return {k:v for k,v in summary.items() if any(k==p or k.startswith(p+"_") for p in prefixes)}
+        for name,fn in semantic_tests:semantic(name,fn)
         summary["memory_after_interactions"]=memory()
         print("semantic checks complete; working-set/RSS KiB",summary["memory_after_interactions"],flush=True)
+        if a.long_idle:
+            summary["initial_semantic"]=semantic_snapshot()
+            if not failures:
+                # Starting idle while recompilation is pending makes the GC
+                # comparison invalid. Wait for fresh compile completion and
+                # cleared diagnostics after restoring the deliberate mismatch.
+                end=time.monotonic()+90;cleared=False;compiled=False
+                while time.monotonic()<end and not(cleared and compiled):
+                    pump(.5)
+                    with logpath.open("rb") as f:f.seek(restore_offset);delta=f.read().decode(errors="replace")
+                    check_oom(delta)
+                    compiled="time: compiled workspace in " in delta
+                    for ev in events:
+                        if ev["method"]=="textDocument/publishDiagnostics" and urllib.parse.unquote(ev["params"]["uri"]).lower()==urllib.parse.unquote(demo.as_uri()).lower():
+                            if not any(d.get("severity")==1 for d in ev["params"]["diagnostics"]):cleared=True
+                            else:cleared=False
+                summary["idle_precondition"]={"restored_compile_observed":compiled,"diagnostics_cleared":cleared}
+                if not(compiled and cleared):failures.append("idle_precondition_not_verified")
+                else:
+                    idle_start=time.monotonic();samples=[]
+                    for sec in [0,30,60,120]:
+                        while time.monotonic()<idle_start+sec:pump(min(.5,max(.01,idle_start+sec-time.monotonic())))
+                        sample=memory();row={"target_seconds":sec,"actual_seconds":round(time.monotonic()-idle_start,2),"processes":sample,"working_set_kib":sum(x["rss_kib"] for x in sample)}
+                        if all("private_commit_kib" in x for x in sample):row["private_commit_kib"]=sum(x["private_commit_kib"] for x in sample)
+                        samples.append(row);summary["natural_idle_samples"]=samples
+                        print("natural idle",sec,"seconds",row,flush=True)
+                        check_oom(logpath.read_text(errors="replace"))
+                        if not all(any(x["role"]==role for x in sample) for role in ("Metals JVM","Bloop JVM")):raise RuntimeError("expected JVM disappeared during natural idle")
+                    semantic_stage="reactivation";request_offset=100
+                    # Clear prior status/details so a failure cannot masquerade
+                    # as a successful result from the initial pass.
+                    for key in list(semantic_snapshot()):summary.pop(key,None)
+                    reactivate_start=time.monotonic()
+                    for name,fn in semantic_tests:semantic(name,fn)
+                    summary["reactivation_seconds"]=round(time.monotonic()-reactivate_start,2)
+                    summary["reactivation_semantic"]=semantic_snapshot()
+                    summary["memory_after_reactivation"]=memory()
         # Run an independent user-style sbt command while Metals is still live. It
         # may fail due to an environment lock; record the real result separately.
         # Do not increase memory pressure if a lower-heap profile already failed.
-        if a.strict_low_heap and failures:
-            summary["concurrent_user_sbt"]={"skipped":"reduced-heap profile failed earlier assertions"}
+        if (a.strict_low_heap or a.long_idle) and failures:
+            summary["concurrent_user_sbt"]={"skipped":"profile failed earlier assertions"}
         else:
             mjar=root/"plugin/runtime/lib/org/scalameta/metals_2.13/1.6.9/metals_2.13-1.6.9.jar"
             sbtjar=work/"sbt-launch.jar"
@@ -362,7 +425,7 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
                 deadline=time.monotonic()+120;peak={"rss_kib":0,"processes":[]}
                 while userproc.poll() is None and time.monotonic()<deadline:
                     pump(.5);ms=memory()
-                    try:rr=process_snapshot().get(userproc.pid,(0,0,"","",""))[1]
+                    try:rr=process_snapshot().get(userproc.pid,(0,0,"","","",None))[1]
                     except Exception:rr=0
                     if userproc.pid in {x["pid"] for x in ms}:
                         for item in ms:
