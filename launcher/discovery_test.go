@@ -23,6 +23,13 @@ func mockJDK(t *testing.T, home, version string) {
 		t.Fatal(e)
 	}
 }
+
+// EvalSymlinks canonicalizes Windows case/short paths; assert file identity.
+func samePath(a, b string) bool {
+	x, e := os.Stat(a)
+	y, f := os.Stat(b)
+	return e == nil && f == nil && os.SameFile(x, y)
+}
 func TestDiscoverJDK(t *testing.T) {
 	root := t.TempDir()
 	a := filepath.Join(root, "JDK 8")
@@ -33,7 +40,7 @@ func TestDiscoverJDK(t *testing.T) {
 	mockJDK(t, c, "25.0.1")
 	t.Setenv("JAVA_HOME", b)
 	t.Setenv("PATH", strings.Join([]string{filepath.Join(a, "bin"), filepath.Join(c, "bin"), filepath.Join(b, "bin"), "."}, string(os.PathListSeparator)))
-	if j, e := chooseJDK(""); e != nil || j.Home != b {
+	if j, e := chooseJDK(""); e != nil || !samePath(j.Home, b) {
 		t.Fatalf("server JAVA_HOME priority: %+v %v", j, e)
 	}
 	if _, e := chooseJDK(a); e == nil {
@@ -46,11 +53,11 @@ func TestDiscoverJDK(t *testing.T) {
 		t.Fatal("explicit failed path must not fallback")
 	}
 	all := detectJDKsMin(8)
-	if len(all) < 3 || all[0].Home != b || all[1].Home != a || all[2].Home != c {
+	if len(all) < 3 || !samePath(all[0].Home, b) || !samePath(all[1].Home, a) || !samePath(all[2].Home, c) {
 		t.Fatalf("PATH precedence: %+v", all)
 	}
 	all = detectJDKs()
-	if len(all) < 2 || all[0].Home != b || all[1].Home != c {
+	if len(all) < 2 || !samePath(all[0].Home, b) || !samePath(all[1].Home, c) {
 		t.Fatalf("PATH fallback: %+v", all)
 	}
 }
@@ -74,7 +81,7 @@ func TestSbtDiscovery(t *testing.T) {
 	}
 	t.Setenv("PATH", root+string(os.PathListSeparator)+".")
 	found := detectSbt()
-	if len(found) == 0 || found[0] != p {
+	if len(found) == 0 || !samePath(found[0], p) {
 		t.Fatalf("sbt discover: %+v", found)
 	}
 	if _, e := validateSbt("sbt"); e == nil {
