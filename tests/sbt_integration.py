@@ -22,6 +22,7 @@ assert (jdk/"bin"/("javac.exe" if windows else "javac")).is_file()
 work=a.work.resolve();work.mkdir(parents=True,exist_ok=False)
 home=work/"home";home.mkdir();cache=a.cache.resolve();cache.mkdir(parents=True,exist_ok=True)
 proj=work/"workspace";proj.mkdir();(proj/"project").mkdir()
+(proj/".metals").mkdir();(proj/".metals/bsp.trace.json").touch()
 src=proj/"src/main/scala/smoke";src.mkdir(parents=True)
 (proj/"project/build.properties").write_text("sbt.version=1.12.0\n")
 (proj/"build.sbt").write_text('''ThisBuild / scalaVersion := "2.12.20"
@@ -143,36 +144,48 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
         if "error" in result:raise RuntimeError(f"{method}: {result['error']}")
         return result.get("result")
     snapshot_cache=(0,{})
+    known_processes={}  # PID -> exact process identity; no commands printed
     def process_snapshot():
         global snapshot_cache
         if windows:
             if time.monotonic()-snapshot_cache[0]<2:return snapshot_cache[1]
-            command="Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,WorkingSetSize,CommandLine | ConvertTo-Json -Compress"
+            command="Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,WorkingSetSize,CommandLine,Name,CreationDate | ConvertTo-Json -Compress"
             raw=subprocess.check_output(["powershell.exe","-NoProfile","-NonInteractive","-Command",command],encoding="utf-8",errors="replace",timeout=30)
             rows=json.loads(raw);rows=rows if isinstance(rows,list) else [rows]
-            tree={int(x["ProcessId"]):(int(x["ParentProcessId"]),int(x["WorkingSetSize"] or 0)//1024,x["CommandLine"] or "") for x in rows}
+            tree={int(x["ProcessId"]):(int(x["ParentProcessId"]),int(x["WorkingSetSize"] or 0)//1024,x["CommandLine"] or "",x["Name"] or "",str(x.get("CreationDate"))) for x in rows}
             snapshot_cache=(time.monotonic(),tree);return tree
-        lines=subprocess.check_output(["ps","-eo","pid,ppid,rss,args"],text=True).splitlines()[1:]
+        lines=subprocess.check_output(["ps","-eo","pid,ppid,rss,comm,args"],text=True).splitlines()[1:]
         tree={}
         for line in lines:
-            parts=line.strip().split(maxsplit=3)
-            if len(parts)==4:tree[int(parts[0])]=(int(parts[1]),int(parts[2]),parts[3])
+            parts=line.strip().split(maxsplit=4)
+            if len(parts)==5:tree[int(parts[0])]=(int(parts[1]),int(parts[2]),parts[4],parts[3],"")
         return tree
     def memory():
         tree=process_snapshot()
         ours={p.pid};changed=True
         while changed:
-            found={pid for pid,(ppid,_,_) in tree.items() if ppid in ours}
+            found={pid for pid,(ppid,*_) in tree.items() if ppid in ours}
             changed=not found.issubset(ours);ours|=found
         # Include isolated daemon if it detached. Its command must carry this unique HOME.
-        for pid,(_,_,cmd) in tree.items():
-            if str(home) in cmd and ("java" in cmd or "bloop" in cmd):ours.add(pid)
+        for pid,(ppid,rss,cmd,name,birth) in tree.items():
+            java_process=name.lower() in ("java","java.exe","javaw.exe")
+            # Track isolated detached JVMs by both unique work path and executable.
+            identity=(name,birth,cmd)
+            if java_process and str(work).lower() in cmd.lower():ours.add(pid)
+            if pid in known_processes and known_processes[pid]==identity:ours.add(pid)
         result=[]
         for pid in sorted(ours):
             if pid not in tree:continue
-            _,rss,cmd=tree[pid]
-            label="launcher" if pid==p.pid else ("Metals JVM" if "metals-server.jar" in cmd else ("Bloop JVM" if "bloop.Server" in cmd or "bloop.rifle" in cmd else ("sbt BSP relay" if "xsbt.boot.Boot" in cmd and "-bsp" in cmd else ("sbt JVM" if "sbt-launch.jar" in cmd or "sbt" in cmd.lower() else "child"))))
-            result.append({"pid":pid,"role":label,"rss_kib":rss})
+            ppid,rss,cmd,name,birth=tree[pid]
+            known_processes[pid]=(name,birth,cmd)
+            label="launcher" if pid==p.pid else "child ("+name+")"
+            if name.lower() in ("java","java.exe","javaw.exe"):
+                if "metals-server.jar" in cmd:label="Metals JVM"
+                elif re.search(r"\bbloop\.(?:Bloop|BloopServer|Server|rifle)\b",cmd):label="Bloop JVM"
+                elif "xsbt.boot.Boot" in cmd and "-bsp" in cmd:label="sbt BSP relay JVM"
+                elif "sbt-launch.jar" in cmd or "sbt.xMain" in cmd or "xsbt.boot.Boot" in cmd:label="sbt build JVM"
+                else:label="other JVM"
+            result.append({"pid":pid,"parent_pid":ppid,"role":label,"rss_kib":rss})
         return result
     summary={"mode":a.mode,"platform":sys.platform,"memory_metric":"WorkingSetSize (KiB)" if windows else "RSS (KiB)"}
     try:
@@ -209,7 +222,16 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
             if any(u.lower().startswith("tcp:") for u in endpoints):raise RuntimeError("unexpected TCP sbt endpoint")
             summary["named_pipe_evidence"]="local endpoint observed" if any(u.lower().startswith("local:") or "pipe" in u.lower() for u in endpoints) else "explicit local config; endpoint file not observed"
 
-        print("build import/index complete",summary["import_seconds"],summary["build_connection_log"],flush=True)
+        # Validate server identity using the real BSP trace response, not a user
+        # preference (and do not upload the raw trace containing classpath data).
+        trace_text=(proj/".metals/bsp.trace.json").read_text(errors="replace")
+        display_names=re.findall(r'"displayName"\s*:\s*"([^"\r\n]+)"',trace_text)
+        requested="bloop" if a.mode=="bloop" else "sbt"
+        build_servers=[n for n in display_names if re.search(r"\b(?:bloop|sbt)\b",n,re.I)]
+        proof={"requested_mode":a.mode,"server_display_names":build_servers[:16],"trace_has_build_targets":"workspace/buildTargets" in trace_text,"trace_has_initialize":"build/initialize" in trace_text}
+        summary["transport_evidence"]=proof
+        (work/"transport-evidence.json").write_text(json.dumps(proof,indent=2)+"\n")
+        print("build import/index complete",summary["import_seconds"],summary["build_connection_log"],proof,flush=True)
         h=q(11,"textDocument/hover",{"textDocument":doc,"position":position(4,"twice",1)})
         assert h and "twice" in str(h) and "Int" in str(h),h;summary["hover"]="pass"
         d=q(12,"textDocument/definition",{"textDocument":doc,"position":position(4,"twice",1)})
@@ -250,7 +272,7 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
             deadline=time.monotonic()+120;peak={"rss_kib":0,"processes":[]}
             while userproc.poll() is None and time.monotonic()<deadline:
                 pump(.5);ms=memory()
-                try:rr=process_snapshot().get(userproc.pid,(0,0,""))[1]
+                try:rr=process_snapshot().get(userproc.pid,(0,0,"","",""))[1]
                 except Exception:rr=0
                 if userproc.pid in {x["pid"] for x in ms}:
                     for item in ms:
@@ -263,7 +285,8 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
         req(99,"shutdown");r=response(99,60);assert "error" not in r and r.get("result") is None,r
         notify("exit",{});p.stdin.close();assert p.wait(timeout=40)==0
         summary["shutdown"]="pass"
-        time.sleep(2);summary["after_shutdown"]=memory()
+        time.sleep(3);summary["after_shutdown"]=memory()
+        time.sleep(8);summary["after_shutdown_11s"]=memory()
     except Exception as e:
         summary["error"]=repr(e)
         print("FAIL",repr(e),flush=True)

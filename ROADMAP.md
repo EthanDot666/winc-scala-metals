@@ -94,3 +94,12 @@ release. The GUI remains untested until a real graphical environment is used.
 - Future work: Windows direct BSP with no-space installed script and no
   conflicting PATH entry; native stable plugin market manifest/CI packaging
   readiness in a distinct announced round.
+
+## Round 5 — Feishu announcement 2026-12-28 21:13 UTC+08
+- Validate default Bloop connection and full Scala/SpinalHDL semantic service on
+  a fresh public standard Windows runner before drawing memory conclusions.
+- Add real BSP trace-derived server evidence, executable-identified JVM role
+  samples and post-shutdown process samples. Never infer server from settings alone.
+- If meaningful, one separately dispatched direct sbt test using the same
+  pinned official distribution extracted at a genuine no-space physical path,
+  with an isolated per-step PATH and no TCP. Do not alter user environment.

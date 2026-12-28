@@ -1,6 +1,15 @@
 name: Windows x64 validation
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        description: 'Bloop default, or no-space direct sbt (local named pipe only)'
+        options:
+          - bloop
+          - direct
+        default: bloop
+        required: true
 permissions:
   contents: read
 jobs:
@@ -72,14 +81,29 @@ jobs:
           & $launcher --check "--jdk=$env:JAVA_HOME" "--project-jdk=$env:JAVA_HOME" "--setting:string:sbtScript=$env:SBT_SCRIPT" '--setting:string:targetBuildTool=sbt' '--setting:boolean:defaultBspToBuildTool=true'
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/lsp_smoke.py
-      - name: Real sbt BSP and semantic requests over local IPC
+      - name: Default Bloop and semantic requests over local IPC
+        if: inputs.mode == 'bloop'
         shell: pwsh
         run: |
-          # The preceding step tests actual spaced sbt.bat discovery. Metals 1.6.9
-          # rewrites URI-encoded Windows sbt.script to file://, which sbt 1.12.0
-          # incorrectly executes literally (observed run 52298214418). For the
-          # native BSP test use its documented embedded launcher, not TCP.
-          python tests/sbt_integration.py --mode sbt --work "$env:RUNNER_TEMP/bsp-smoke" --cache "$env:RUNNER_TEMP/bsp-cache" --timeout 720
+          python tests/sbt_integration.py --mode bloop --work "$env:RUNNER_TEMP/bsp-smoke" --cache "$env:RUNNER_TEMP/bsp-cache" --timeout 720
+      - name: Direct sbt BSP on physical no-space path and clean per-step PATH
+        if: inputs.mode == 'direct'
+        shell: pwsh
+        run: |
+          # Isolate the *runner step* only: no registry edits, no global/path changes.
+          # Use an actual extracted distribution, not a shortcut or a fabricated alias.
+          $sbt = Join-Path $env:RUNNER_TEMP 'sbt-nospace'
+          Expand-Archive (Join-Path $env:RUNNER_TEMP 'sbt-1.12.0.zip') -DestinationPath $sbt
+          $script = (Resolve-Path (Join-Path $sbt 'sbt\bin\sbt.bat')).Path
+          if ($script -match '\s' -or $script -match '%') { throw 'Expected a physical unencoded no-space sbt path' }
+          $python = (Get-Command python.exe).Source
+          $env:Path = (Split-Path $script), "$env:JAVA_HOME\bin", "$env:SystemRoot\System32", "$env:SystemRoot", "$env:SystemRoot\System32\WindowsPowerShell\v1.0" -join ';'
+          Remove-Item Env:SBT_HOME,Env:SBT_OPTS,Env:JAVA_OPTS,Env:JDK_JAVA_OPTIONS,Env:JAVA_TOOL_OPTIONS -ErrorAction SilentlyContinue
+          $found = @(where.exe sbt.bat)
+          if ($found.Count -ne 1 -or $found[0] -ine $script) { throw 'Conflicting sbt.bat on test PATH' }
+          Write-Host "Isolated physical sbt script: $script"
+          $found
+          & $python tests/sbt_integration.py --mode sbt --work "$env:RUNNER_TEMP/bsp-smoke" --cache "$env:RUNNER_TEMP/bsp-cache" --sbt-script "$script" --timeout 720
       - name: Save synthetic test evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -90,5 +114,6 @@ jobs:
             ${{ runner.temp }}/bsp-smoke/workspace/.metals/metals.log
             ${{ runner.temp }}/bsp-smoke/stderr.log
             ${{ runner.temp }}/bsp-smoke/user-sbt.log
+            ${{ runner.temp }}/bsp-smoke/transport-evidence.json
           if-no-files-found: ignore
           retention-days: 7
