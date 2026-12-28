@@ -91,3 +91,35 @@ worksheet 需要 Winc 对应能力才显示。MCP Server 不自动开启。
 
 License: our code MITNC-1.0 (MIT + NO CLAUDE); third-party dependencies' original
 licenses remain intact. See [LICENSE](LICENSE) and [third-party notices](plugin/LICENSE-THIRD-PARTY.md).
+
+## 第二轮真实 sbt/语言服务测试（同一 v0.1.0 二进制）
+
+- 合成工程 Scala 2.12.20 / sbt 1.12.0 / SpinalHDL 1.12.0：真实
+  sbt bloopInstall 成功导出 build/main/test 配置；实际 runMain 编译三文件并输出 42。
+  defaultBspToBuildTool=true 真实选中 sbt BSP、生成 .bsp/sbt.json 并启动 BSP relay
+  和构建 JVM，但云环境禁止 Unix domain sockets；默认 Bloop 的 daemon 也因此
+  无法建立连接。不能将导出成功视为 BSP 连接/索引成功。
+- 独立无 build target 的 presentation compiler 中，配置请求后日志确认从
+  默认 Scala 3.3.8 切换到设置的 2.12.20；真实 hover、同文件跳转、补全、
+  推断类型内联提示、正常关闭通过。完整工程的跨文件/SpinalHDL 依赖跳转和类型
+  诊断仍待实机验证；独立文件的语法诊断也未实证。没有构建目标的文件 Metals
+  可能尝试自动下载 Scala CLI；这并不意味着插件依赖 Scala CLI 启动。
+- 使用 Bloop 的实际导入阶段，采样峰值 launcher 约 4.1 MiB + Metals JVM
+  约 400 MiB + 临时 sbt JVM 约 631 MiB（合计 1035 MiB）。独立的 sbt runMain
+  峰值约 632 MiB。默认 Bloop 和 direct BSP 的稳定空闲内存无法比较，
+  不将这些 Linux RSS 数字冒充 Windows 内存。
+- **为何有多个 Java？** Bloop 路径中常见 Metals JVM、Bloop JVM、临时 sbt 工程
+  导入/手工运行 JVM。direct sbt BSP 路径也可能有 Metals、sbt BSP relay（实测
+  配置 -Xms100m -Xmx100m）、真正负责构建的 sbt server 三个 JVM。如果 sbt
+  不在 PATH，实际 sbt BSP 日志警告其直接 launcher 方式可能忽略 .jvmopts、
+  .sbtopts、SBT_OPTS。Metals heap 不能限制另两个 JVM；不能仅凭三个 java.exe
+  就判断哪种模式。Windows 用 jcmd -l 或 Get-CimInstance Win32_Process 核对
+  PID/ParentProcessId/CommandLine，优先 Winc Stop LSP，不误杀其他项目 JVM。
+- disable-show-message-request 默认开启是兼容 Winc 0.4.0 未完整实现的请求。
+  它让 Metals 使用自己的默认回答；autoImportBuilds=off 停止默认 Bloop 导入，
+  但不是“所有构建工具/服务器禁止自动启动”的全局硬开关。例如 native BSP
+  生成请求的 Metals 默认答复可能是 yes；要避免启动服务器，可关闭 Winc 的
+  自动启动并仅手动启动 LSP。
+- 本轮不增加新二进制版本（运行代码未变）。[测试证据和复现说明](tests/README.md)；
+  下一步在支持 named pipe 的 Windows 或有本机 Unix domain socket 的 Linux
+  环境，用同一工程 fresh worktrees 完成真实 BSP 对比。

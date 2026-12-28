@@ -1,0 +1,67 @@
+# Round 2 integration tests (2026-12-28)
+
+All test workspaces are synthetic. They use Scala 2.12.20, sbt 1.12.0,
+SpinalHDL core 1.12.0, Temurin JDK 21.0.13.1+2 and the exact v0.1.0 launcher
+and Metals 1.6.9 package. Fresh workspace/home per attempt, shared dependency
+cache when appropriate. No user/company project. Tests use the standard
+JSON-RPC method/capability style from Winc 0.4.0 stable, but do not boot
+the actual desktop editor.
+
+## Results and limitations
+
+| Test | Actual result |
+| --- | --- |
+| Real LSP initialize/configuration/shutdown | Pass (Round 1, reused in Round 2) |
+| Direct sbt BSP | Plugin setting selected native BSP, ran sbt bspConfig; initial Unix socket boot error, and with sbt documented no-shell-server/force-start options the BSP config generated in 6.79s; actual sbt BSP relay and sbt build JVM loaded project; no completed BSP connection |
+| Bloop | Plugin setting selected sbt bloopInstall; successfully exported main/test/build configurations in 56s; main config verified Scala 2.12.20, SpinalHDL 1.12.0 dependency, 18 classpath entries; Bloop server launch then hit Java UnixDomainSockets.socket0 Operation not permitted |
+| Independent sbt runMain smoke.Main | Real 3-file compile and execution, printed 42, exit 0, 17.67s |
+| Presentation compiler fallback | Real server reported no build target, initially 3.3.8 and then configured Scala 2.12.20; hover, same-file definition, completion, inferred-type inlay hints, shutdown all passed twice |
+| Diagnostics | Unverified in fallback: two invalid edits yielded only empty diagnostics; full type mismatch diagnostic needs an actual BSP target |
+| Cross-file and SpinalHDL dependency definition | Not verified this round because neither BSP transport fully connected |
+| Windows UI and end-to-end resources | Not verified |
+
+Host blocks Unix domain sockets even for the independently approved synthetic
+test. The default native sbt BSP and Bloop daemon use them. The isolated
+cloud-only test options do not change the editor or user's projects.
+No alternate TCP listener was opened: the official
+[sbt security advisory GHSA-943m-f264-54p4](https://github.com/sbt/sbt/security/advisories/GHSA-943m-f264-54p4)
+covers TCP BSP in sbt 1.12.0; normal Windows named-pipe/local mode remains
+the recommended deployment. Do not enable TCP to work around this cloud
+limitation; nor should you disable Windows shell server autostart to use native BSP.
+
+## Memory evidence (Linux RSS samples, not heap or Windows totals)
+
+Peak sampled during the successful sbt-to-Bloop configuration export: 1,059,640 KiB
+(approximately 1034.8 MiB). Composition: launcher 4,232 KiB (4.1 MiB),
+Metals JVM 409,376 KiB (399.8 MiB), temporary sbt import JVM 646,032 KiB
+(630.9 MiB). At Bloop connection failure, launcher 4,236 KiB and Metals JVM
+472,152 KiB remained. Bloop itself never established a live daemon in this
+run, so this is not a stable indexed Bloop memory total. Independent sbt
+runMain peak sampled Java RSS: 646,900 KiB (631.7 MiB).
+
+The direct sbt BSP config launched xsbt.boot.Boot -bsp with -Xms100m
+and -Xmx100m and then an sbt build JVM, so the presence of three java.exe
+processes can have a distinct explanation in each mode:
+Metals + sbt BSP relay + actual sbt server (direct), or Metals + Bloop +
+temporary sbt import/user compile (Bloop). The 100 MiB is a heap setting,
+not measured RSS. Direct stable idle RSS, Bloop stable idle RSS, concurrent
+runMain while connected and remaining processes after a real stable Winc
+Stop LSP were not available to compare, so no conclusion about which mode
+uses less memory is made.
+
+## Rerun (Linux)
+Use a JDK 17+ and normal access to Maven Central. Test output is written
+to a fresh path and may take several minutes. Set JAVA_HOME and provide
+new scratch directory paths for --work; --cache can be shared across attempts.
+
+    python3 tests/sbt_integration.py --mode sbt --work /tmp/metals-sbt-new --cache /tmp/metals-test-cache
+    python3 tests/sbt_integration.py --mode bloop --work /tmp/metals-bloop-new --cache /tmp/metals-test-cache
+    python3 tests/runmain_smoke.py --source /tmp/metals-bloop-new/workspace --work /tmp/metals-run-new --cache /tmp/metals-test-cache
+    python3 tests/presentation_smoke.py --work /tmp/metals-presentation-new --cache /tmp/metals-test-cache
+
+The --use-env-proxy test flag uses the cloud computer's preconfigured HTTP
+proxy and its trusted CA in a private test-Java trust store (no credentials
+printed or committed). If there is no cloud socket support, the cloud-only
+--no-shell-server flag enables documented sbt behavior, useful for ordinary
+sbt tasks and Bloop configuration export but not proof of direct BSP. Never
+alter real user projects to reproduce a restricted cloud host.
