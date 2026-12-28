@@ -1,0 +1,90 @@
+name: Windows x64 validation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: launcher/go.mod
+          cache: false
+      - name: Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare spaced JDK and official sbt 1.12.0
+        shell: pwsh
+        run: |
+          $jdk = Join-Path $env:RUNNER_TEMP 'JDK With Spaces'
+          Copy-Item $env:JAVA_HOME -Destination $jdk -Recurse -Force
+          if (-not (Test-Path "$jdk\bin\javac.exe")) { throw 'Copied JDK missing javac' }
+          $sbtZip = Join-Path $env:RUNNER_TEMP 'sbt-1.12.0.zip'
+          Invoke-WebRequest 'https://github.com/sbt/sbt/releases/download/v1.12.0/sbt-1.12.0.zip' -OutFile $sbtZip
+          if ((Get-FileHash $sbtZip -Algorithm SHA256).Hash.ToLowerInvariant() -ne '215b1dd4155a96cd839ab6dd7f42b781aa7606943cc2509ba0f44f7983dc5a92') { throw 'sbt distribution SHA256 mismatch' }
+          $sbt = Join-Path $env:RUNNER_TEMP 'sbt With Spaces'
+          Expand-Archive $sbtZip -DestinationPath $sbt
+          $script = Join-Path $sbt 'sbt\bin\sbt.bat'
+          if (-not (Test-Path $script)) { throw 'sbt.bat missing' }
+          "JAVA_HOME=$jdk" >> $env:GITHUB_ENV
+          "SBT_SCRIPT=$script" >> $env:GITHUB_ENV
+          "$jdk\bin" >> $env:GITHUB_PATH
+          (Split-Path $script) >> $env:GITHUB_PATH
+      - name: Restore exact Maven runtime and build native launcher
+        shell: pwsh
+        run: |
+          python prepare_runtime.py
+          Set-Location launcher
+          go test -v ./...
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go vet ./...
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:CGO_ENABLED = '0'
+          go build -trimpath -ldflags='-s -w' -o ../plugin/runtime/metals.exe .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Set-Location ..
+      - name: Real Windows startup and discovery smoke
+        shell: pwsh
+        run: |
+          $launcher = '.\plugin\runtime\metals.exe'
+          & $launcher --version
+          $jdks = & $launcher --list-jdks
+          $jdks
+          if ($jdks -notlike "*$env:JAVA_HOME*") { throw 'Spaced JDK discovery missing' }
+          $sbt = & $launcher --list-sbt
+          $sbt
+          if ($sbt -notlike "*$env:SBT_SCRIPT*") { throw 'Spaced sbt.bat discovery missing' }
+          & $launcher --check "--jdk=$env:JAVA_HOME" "--project-jdk=$env:JAVA_HOME" "--setting:string:sbtScript=$env:SBT_SCRIPT" '--setting:string:targetBuildTool=sbt' '--setting:boolean:defaultBspToBuildTool=true'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/lsp_smoke.py
+      - name: Real sbt BSP and semantic requests over local IPC
+        shell: pwsh
+        run: |
+          python tests/sbt_integration.py --mode sbt --work "$env:RUNNER_TEMP/bsp-smoke" --cache "$env:RUNNER_TEMP/bsp-cache" --sbt-script "$env:SBT_SCRIPT" --timeout 720
+      - name: Save synthetic test evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-synthetic-bsp-evidence
+          path: |
+            ${{ runner.temp }}/bsp-smoke/summary.json
+            ${{ runner.temp }}/bsp-smoke/workspace/.metals/metals.log
+            ${{ runner.temp }}/bsp-smoke/stderr.log
+            ${{ runner.temp }}/bsp-smoke/user-sbt.log
+          if-no-files-found: ignore
+          retention-days: 7

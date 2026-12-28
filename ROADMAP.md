@@ -70,3 +70,11 @@ full BSP test remains pending a host supporting local IPC. Announce before start
   all verified; supplement also applies to v0.2.0 because the runtime JARs match.
   Upstream Coursier POM/tag mismatch and Unroll POM-declared MIT with no separate
   copyright header are explicitly documented. No original release replaced.
+
+## Round 4 — Feishu announcement 2026-12-28 20:43 UTC+08
+Test the native Windows x64 launcher on an official standard Windows Actions
+runner using a synthetic sbt/Scala/SpinalHDL project. Pin official action
+commits and sbt distribution digest. Exercise a real spaced JDK and sbt.bat,
+actual stdio LSP, local named-pipe BSP, semantic requests and Windows working
+set samples. No shared/private project, no credentials, no TCP BSP, no auto
+release. The GUI remains untested until a real graphical environment is used.

@@ -9,13 +9,16 @@ parser.add_argument("--mode",choices=["sbt","bloop"],required=True)
 parser.add_argument("--work",type=pathlib.Path,required=True)
 parser.add_argument("--cache",type=pathlib.Path,required=True)
 parser.add_argument("--timeout",type=int,default=420)
+parser.add_argument("--sbt-script",type=pathlib.Path,help="Explicit installed official sbt script (.bat on Windows)")
 parser.add_argument("--no-shell-server",action="store_true",help="Use documented sbt flags to disable shell server auto-start in the test project; never require extra OS socket access")
 parser.add_argument("--use-env-proxy",action="store_true",help="Use the test host's configured HTTP proxy and optional CA in a private trust store")
 a=parser.parse_args()
 root=pathlib.Path(__file__).resolve().parent.parent
-launcher=root/"plugin/runtime/metals"
+windows=os.name=="nt"
+launcher=root/"plugin/runtime"/("metals.exe" if windows else "metals")
 jdk=pathlib.Path(os.environ["JAVA_HOME"]).resolve()
-assert (jdk/"bin/javac").is_file()
+java=jdk/"bin"/("java.exe" if windows else "java")
+assert (jdk/"bin"/("javac.exe" if windows else "javac")).is_file()
 work=a.work.resolve();work.mkdir(parents=True,exist_ok=False)
 home=work/"home";home.mkdir();cache=a.cache.resolve();cache.mkdir(parents=True,exist_ok=True)
 proj=work/"workspace";proj.mkdir();(proj/"project").mkdir()
@@ -29,6 +32,9 @@ repo_config=work/"repositories";repo_config.write_text("[repositories]\n  local\
 opts=["-Xms128m","-Xmx768m","-XX:ActiveProcessorCount=4","-Dsbt.supershell=false",f"-Duser.home={home}",f"-Dsbt.repository.config={repo_config}","-Dsbt.override.build.repos=true",f"-Dsbt.boot.directory={cache/'sbt-boot'}",f"-Dsbt.global.base={home/'.sbt'}",f"-Dsbt.ivy.home={cache/'ivy'}"]
 if a.no_shell_server:opts.extend(["-Dsbt.server.forcestart=true","-Dsbt.server.autostart=false"])
 (proj/".jvmopts").write_text("\n".join(opts)+"\n")
+if windows:
+    # Native sbt local IPC: named pipe on Windows, never TCP.
+    with (proj/"build.sbt").open("a") as f:f.write('\nGlobal / serverConnectionType := ConnectionType.Local\n')
 lib=src/"Library.scala";lib.write_text("package smoke\nobject Library { def twice(x: Int): Int = x * 2; val answer = 42 }\n")
 demo=src/"Demo.scala"
 text='''package smoke
@@ -42,6 +48,9 @@ object Usage {
 demo.write_text(text)
 (src/"Main.scala").write_text("package smoke\nobject Main extends App { println(Library.twice(21)) }\n")
 env=dict(os.environ);env.update(HOME=str(home),XDG_CONFIG_HOME=str(home/".config"),XDG_DATA_HOME=str(home/".local/share"),XDG_STATE_HOME=str(home/".local/state"),XDG_CACHE_HOME=str(cache/"xdg-cache"),COURSIER_CACHE=str(cache/"coursier"),COURSIER_REPOSITORIES="https://repo.maven.apache.org/maven2",JAVA_HOME=str(jdk),JAVA_TOOL_OPTIONS=" ".join([f"-Duser.home={home}",f"-Dsbt.repository.config={repo_config}","-Dsbt.override.build.repos=true",f"-Dsbt.boot.directory={cache/'sbt-boot'}",f"-Dsbt.global.base={home/'.sbt'}",f"-Dsbt.ivy.home={cache/'ivy'}","-XX:ActiveProcessorCount=4"]))
+if windows:
+    env.update(USERPROFILE=str(home),APPDATA=str(home/"AppData/Roaming"),LOCALAPPDATA=str(home/"AppData/Local"))
+    for k in ("APPDATA","LOCALAPPDATA"):pathlib.Path(env[k]).mkdir(parents=True,exist_ok=True)
 if a.no_shell_server:env["JAVA_TOOL_OPTIONS"]+=" -Dsbt.server.forcestart=true -Dsbt.server.autostart=false"
 if a.use_env_proxy:
     proxy=urllib.parse.urlparse(env.get("HTTPS_PROXY") or env.get("https_proxy") or "")
@@ -61,11 +70,14 @@ args=[str(launcher),"--jdk="+str(jdk),"--min-heap=128","--max-heap=1024","--sett
       "--setting:boolean:defaultBspToBuildTool="+str(a.mode=="sbt").lower(),
       "--setting:boolean:inlayHints.inferredTypes.enable=true",
       '--setting:array:bloopJvmProperties=["-Xms128m","-Xmx768m","-XX:ActiveProcessorCount=4"]']
+if a.sbt_script:
+    script=a.sbt_script.resolve();assert script.is_file()
+    args.append("--setting:string:sbtScript="+str(script))
 trace=work/"protocol.jsonl";stderr=work/"stderr.log"
 received=queue.Queue();events=[];observed={"configuration":False}
 start=time.monotonic();import_peak={"rss_kib":0,"processes":[]};last_sample=0
 with stderr.open("wb") as ferr, trace.open("w") as record:
-    p=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=ferr,cwd=proj,env=env,start_new_session=True)
+    p=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=ferr,cwd=proj,env=env,**({"creationflags":subprocess.CREATE_NEW_PROCESS_GROUP} if windows else {"start_new_session":True}))
     def send(data):
         raw=json.dumps(data,separators=(",",":")).encode()
         p.stdin.write(f"Content-Length: {len(raw)}\r\n\r\n".encode()+raw);p.stdin.flush()
@@ -130,12 +142,24 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
         req(id,method,params);result=response(id,100)
         if "error" in result:raise RuntimeError(f"{method}: {result['error']}")
         return result.get("result")
-    def memory():
+    snapshot_cache=(0,{})
+    def process_snapshot():
+        global snapshot_cache
+        if windows:
+            if time.monotonic()-snapshot_cache[0]<2:return snapshot_cache[1]
+            command="Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,WorkingSetSize,CommandLine | ConvertTo-Json -Compress"
+            raw=subprocess.check_output(["powershell.exe","-NoProfile","-NonInteractive","-Command",command],encoding="utf-8",errors="replace",timeout=30)
+            rows=json.loads(raw);rows=rows if isinstance(rows,list) else [rows]
+            tree={int(x["ProcessId"]):(int(x["ParentProcessId"]),int(x["WorkingSetSize"] or 0)//1024,x["CommandLine"] or "") for x in rows}
+            snapshot_cache=(time.monotonic(),tree);return tree
         lines=subprocess.check_output(["ps","-eo","pid,ppid,rss,args"],text=True).splitlines()[1:]
         tree={}
         for line in lines:
             parts=line.strip().split(maxsplit=3)
             if len(parts)==4:tree[int(parts[0])]=(int(parts[1]),int(parts[2]),parts[3])
+        return tree
+    def memory():
+        tree=process_snapshot()
         ours={p.pid};changed=True
         while changed:
             found={pid for pid,(ppid,_,_) in tree.items() if ppid in ours}
@@ -150,7 +174,7 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
             label="launcher" if pid==p.pid else ("Metals JVM" if "metals-server.jar" in cmd else ("Bloop JVM" if "bloop.Server" in cmd or "bloop.rifle" in cmd else ("sbt BSP relay" if "xsbt.boot.Boot" in cmd and "-bsp" in cmd else ("sbt JVM" if "sbt-launch.jar" in cmd or "sbt" in cmd.lower() else "child"))))
             result.append({"pid":pid,"role":label,"rss_kib":rss})
         return result
-    summary={"mode":a.mode}
+    summary={"mode":a.mode,"platform":sys.platform,"memory_metric":"WorkingSetSize (KiB)" if windows else "RSS (KiB)"}
     try:
         req(0,"initialize",{"processId":os.getpid(),"rootUri":proj.as_uri(),"workspaceFolders":[{"uri":proj.as_uri(),"name":"smoke"}],"capabilities":{
             "general":{"positionEncodings":["utf-32","utf-16"]},
@@ -172,6 +196,19 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
         while time.monotonic()<idle_until:pump(.5)
         summary["memory_after_index_idle"]=memory()
         summary["build_connection_log"]=[x for x in contents.splitlines() if "Connected to build server" in x or "Imported build" in x or "indexed workspace" in x][-8:]
+        if windows and a.mode=="sbt":
+            # Evidence from the actual sbt endpoint (not merely targetBuildTool).
+            active_files=list(proj.glob("target/**/active.json"))+list(home.glob(".sbt/**/active.json"))
+            endpoints=[]
+            for f in active_files:
+                try:
+                    data=json.loads(f.read_text());uri=data.get("uri","")
+                    if uri:endpoints.append(uri)
+                except (OSError,ValueError):pass
+            summary["sbt_endpoints"]=endpoints
+            if any(u.lower().startswith("tcp:") for u in endpoints):raise RuntimeError("unexpected TCP sbt endpoint")
+            summary["named_pipe_evidence"]="local endpoint observed" if any(u.lower().startswith("local:") or "pipe" in u.lower() for u in endpoints) else "explicit local config; endpoint file not observed"
+
         print("build import/index complete",summary["import_seconds"],summary["build_connection_log"],flush=True)
         h=q(11,"textDocument/hover",{"textDocument":doc,"position":position(4,"twice",1)})
         assert h and "twice" in str(h) and "Int" in str(h),h;summary["hover"]="pass"
@@ -208,12 +245,12 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
         sbtjar=work/"sbt-launch.jar"
         with zipfile.ZipFile(mjar) as z:sbtjar.write_bytes(z.read("sbt-launch.jar"))
         with (work/"user-sbt.log").open("wb") as tasklog:
-            usercmd=[str(jdk/"bin/java"),*opts,"-jar",str(sbtjar),"runMain smoke.Main"]
+            usercmd=[str(java),*opts,"-jar",str(sbtjar),"runMain smoke.Main"]
             userproc=subprocess.Popen(usercmd,cwd=proj,env=env,stdout=tasklog,stderr=subprocess.STDOUT)
             deadline=time.monotonic()+120;peak={"rss_kib":0,"processes":[]}
             while userproc.poll() is None and time.monotonic()<deadline:
                 pump(.5);ms=memory()
-                try:rr=int(subprocess.check_output(["ps","-p",str(userproc.pid),"-o","rss="],text=True).strip())
+                try:rr=process_snapshot().get(userproc.pid,(0,0,""))[1]
                 except Exception:rr=0
                 if userproc.pid in {x["pid"] for x in ms}:
                     for item in ms:
@@ -238,11 +275,16 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
         if "memory_after_interactions" not in summary:summary["memory_at_end_or_failure"]=memory()
         (work/"summary.json").write_text(json.dumps(summary,indent=2)+"\n")
         # Only terminate the explicitly created process group (not unrelated Java).
-        try:os.killpg(p.pid,signal.SIGTERM)
-        except ProcessLookupError:pass
-        try:p.wait(timeout=8)
-        except subprocess.TimeoutExpired:
-            try:os.killpg(p.pid,signal.SIGKILL)
+        if windows:
+            if p.poll() is None:
+                subprocess.run(["taskkill.exe","/PID",str(p.pid),"/T","/F"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                p.wait(timeout=15)
+        else:
+            try:os.killpg(p.pid,signal.SIGTERM)
             except ProcessLookupError:pass
-            p.wait()
+            try:p.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                try:os.killpg(p.pid,signal.SIGKILL)
+                except ProcessLookupError:pass
+                p.wait()
         print("summary",summary,flush=True)

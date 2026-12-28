@@ -3,14 +3,14 @@
 No editor GUI, network-free initialize/shutdown; no build import is asserted."""
 import json, os, pathlib, queue, subprocess, sys, tempfile, threading, time
 root=pathlib.Path(__file__).resolve().parent.parent
-launcher=root/"plugin/runtime/metals"
+launcher=root/"plugin/runtime"/("metals.exe" if os.name=="nt" else "metals")
 jdk=os.environ["JAVA_HOME"]
 with tempfile.TemporaryDirectory(prefix="metals-smoke-") as path:
     folder=pathlib.Path(path); source=folder/"Demo.scala"
     source.write_text("object Demo { def twice(x: Int): Int = x * 2 }\n")
     errorlog=folder/"stderr.log"
     jdkpath=pathlib.Path(jdk)
-    assert (jdkpath/"bin/java").exists()
+    assert (jdkpath/"bin"/("java.exe" if os.name=="nt" else "java")).exists()
     args=[str(launcher),"--jdk="+jdk,"--max-heap=768","--setting:string:autoImportBuilds=off",
           "--setting:boolean:defaultBspToBuildTool=true","--setting:string:targetBuildTool=sbt",
           "--setting:boolean:inlayHints.inferredTypes.enable=true","--setting:number:worksheetScreenWidth=100"]
