@@ -257,3 +257,26 @@ release. The GUI remains untested until a real graphical environment is used.
 - No global or arbitrary process termination, no TCP, no automatic stop if
   production ownership/absence of other clients cannot be proven. Document
   possible risks, no unnecessary release.
+
+
+### Round 10 final — feature work paused
+- Exact Metals/Rifle source shows official disconnect-and-shutdown is a
+  daemon-address-wide ng-stop, not workspace scoped. No atomic idle-owner
+  guard or reliable active-client enumeration in exposed Rifle API.
+- Windows v0.4.0 native x64 #52326786351: two separate clients share one
+  daemon, plain disconnect leaves the other workspace compiling; closing the
+  original daemon-launching editor kills its daemon and B auto-reconnects to
+  another, with verified compile/diagnostics/hover/definition. Explicit stop
+  succeeds in synthetic isolated home only after all other test clients exit.
+- Linux #52326786351 retains same PID/birth after normal shutdown and same
+  workspace reopen succeeds. A distinct B project connects/indexes/compiles;
+  an overly specific optional Imported build log assertion stopped the test.
+  Final approved Linux-only #52328950713 retained daemon at 11s (508868 KiB)
+  and A2 connected/indexed/buildTargets, but subsequent semantic response
+  timed out (compiler retry log). Linux shared-close and explicit-stop
+  stages unverified, no more retries. No automatic stop or binary release.
+- [Bloop lifecycle and safe memory management](BLOOP-LIFECYCLE.md) records
+  evidence, limitations and source links. [Finite feature-complete contract](FEATURE-COMPLETE.md) records implemented product scope and remaining
+  actual Windows Winc GUI acceptance; further feature expansion paused.
+  Only maintenance for reported/reproducible problems and formal stable
+  upstream updates. Market review requires separately authorized submission.
