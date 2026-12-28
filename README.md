@@ -147,3 +147,14 @@ for the installation ZIP.
 - 新的 sbt 路径发现菜单扫描本机 PATH 及常用安装目录，只验证文件而不执行任意候选。可浏览手动指定绝对路径；未设置仍保持 Metals 原默认行为，不引入 Scala CLI 或额外 Java。选中无效路径会报明确错误，不悄悄回退。
 - Check bundled JDK and heap 展示 Metals JDK/工程 JDK/heap/sbt/BSP 首选配置，不打印额外 JVM 参数，避免诊断暴露其中可能存在的凭据。真正的构建服务器选择仍由 Metals 和工程的 BSP 文件决定。
 - 自定义便携版 Winc 路径仍需从本插件发现菜单选一次 Bundled Metals 1.6.9；不会冒用 Winc nightly API。Windows UI 和真实 BSP 稳定索引仍有前述验证限制。
+
+### Windows native sbt BSP 的已知兼容问题（真实 Windows runner）
+
+Metals 1.6.9 + sbt 1.12.0 若明确选择含空格的 sbt.bat 路径，并启用
+`defaultBspToBuildTool`，实际测试发现 `bspConfig` 虽然成功，BSP relay
+却尝试执行 Metals 加上 `file://` 的脚本路径，出现 Windows CreateProcess
+error 2 和 `no build target`。这不是 JDK 发现失败。遇到此问题，建议先将
+`sbt executable` 留空（默认使用 Metals 自带的 launcher），然后在干净
+测试工程中重试；旧工程的 `.bsp/sbt.json` 可能仍保留之前的脚本参数，请先
+备份并根据项目实际情况重新生成 BSP 配置，不要随意删除用户的构建数据。
+不建议启用 TCP 作为替代。参见 [Windows CI](tests/README.md#round-4-official-windows-ci)。

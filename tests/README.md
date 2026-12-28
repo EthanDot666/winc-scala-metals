@@ -65,3 +65,10 @@ printed or committed). If there is no cloud socket support, the cloud-only
 --no-shell-server flag enables documented sbt behavior, useful for ordinary
 sbt tasks and Bloop configuration export but not proof of direct BSP. Never
 alter real user projects to reproduce a restricted cloud host.
+
+
+## Round 4 official Windows CI
+
+- [First run](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52297895663): actual Windows Go test failed because canonical path spelling can differ, despite correct JDK identity. Unit assertions now use `os.SameFile`.
+- [Second run](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52298214418): passed Windows native Go test/vet/build, discovery and real `java -version` with a spaced JDK path and verified official sbt.bat path; Metals LSP initialize/configuration/shutdown passed. Native sbt 1.12.0 **bspConfig succeeded in 24s**. However the BSP relay did not connect: Metals 1.6.9 `BspServers.scala` adds a `file://` prefix to an encoded Windows `-Dsbt.script`, and sbt 1.12.0 tried to execute `file://D:\\...\\sbt With Spaces\\...\\sbt.bat` literally, yielding Windows CreateProcess error 2. See [Metals source](https://github.com/scalameta/metals/blob/v1.6.9/metals/src/main/scala/scala/meta/internal/bsp/BspServers.scala#L85-L99). This is an observed compatibility problem **specific to the native BSP script handoff**; it does not invalidate the discovery menu or preceding sbt invocation. The test never opened TCP, and no full semantic validation passed for a connected target. Windows peak sampled working set before import failure 885,524 KiB (~865 MiB): launcher 6,480; Metals 401,712; main sbt 456,124; other children 21,208 KiB. This is a transient sampled peak, not stable indexed idle memory.
+- One follow-up run uses the documented default embedded sbt launcher (no `sbtScript`) for native named-pipe BSP; the genuine spaced BAT discovery and diagnostics remain part of the startup test. Do not silently rewrite a user's explicit executable setting.

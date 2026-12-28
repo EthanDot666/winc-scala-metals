@@ -133,7 +133,7 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
                 if total>import_peak["rss_kib"]:import_peak.update(rss_kib=total,processes=ms)
             contents=logfile.read_text(errors="replace") if logfile.exists() else ""
             if all(m in contents for m in markers):return contents
-            if "Creation of .bsp/sbt failed with exit code:" in contents or "Bloop install failed" in contents or ("Bloop" in contents and ("SocketException: Operation not permitted" in contents or "Could not connect to Bloop" in contents)):raise RuntimeError("build import failed; check the project Metals log")
+            if "Failed to connect with build server, no functionality will work." in contents or "Creation of .bsp/sbt failed with exit code:" in contents or "Bloop install failed" in contents or ("Bloop" in contents and ("SocketException: Operation not permitted" in contents or "Could not connect to Bloop" in contents)):raise RuntimeError("build import failed; check the project Metals log")
             if time.monotonic()-last>=15:
                 last=time.monotonic();lines=contents.splitlines();print(f"[{a.mode}] {int(last-start)}s",re.sub(r"(proxyHost|proxyPort|trustStorePassword)=[^ ]+",r"\1=<redacted>",lines[-1])[:220] if lines else "waiting for log",flush=True)
         raise TimeoutError(f"log markers {markers}\n{contents[-2000:]}")
