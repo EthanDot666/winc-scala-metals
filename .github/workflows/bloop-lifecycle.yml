@@ -43,5 +43,6 @@ jobs:
             ${{ runner.temp }}/life/*.metals.log
             ${{ runner.temp }}/life/*.stderr.log
             ${{ runner.temp }}/life/workspace-*/.metals/metals.log
+          include-hidden-files: true
           if-no-files-found: warn
           retention-days: 7

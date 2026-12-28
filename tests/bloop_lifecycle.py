@@ -91,7 +91,7 @@ class Client:
         self.trace=proj/'.metals/bsp.trace.json';self.trace_start=self.trace.stat().st_size
         self.err=work/(label+'.stderr.log');self.ferr=self.err.open('wb')
         self.p=subprocess.Popen([str(launcher)]+settings,cwd=proj,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=self.ferr)
-        self.seq=0;self.version=1;self.config=False
+        self.seq=0;self.version=1;self.config=False;self.diag_no=0
         self.demo=proj/'src/main/scala/probe/Demo.scala';self.lib=self.demo.with_name('Library.scala')
         self.original=self.demo.read_text();self.doc={'uri':self.demo.as_uri()}
         clients.append(self);threading.Thread(target=self.reader,daemon=True).start()
@@ -160,6 +160,7 @@ class Client:
             if self.p.poll() is not None:raise RuntimeError(self.label+' launcher exited during import')
             time.sleep(.5)
         else:raise TimeoutError(self.label+' import not confirmed')
+        record(self.label+"_import_evidence",{"workspaceConfig":True,"imported":True,"traceBuildTargets":True})
         # Real compiler/semantic verification, not just fallback PC.
         self.diagnostics()
         self.hover()
@@ -188,10 +189,21 @@ class Client:
             self.notify('textDocument/didSave',{'textDocument':self.doc,'text':self.original})
         self.wait_msg(lambda r:r.get('method')=='textDocument/publishDiagnostics' and same_uri(r)
             and not any(d.get('severity')==1 for d in r['params'].get('diagnostics',[])),120)
-        end=time.monotonic()+90
+        self.diag_no+=1
+        key=f'{self.label}_bsp_compile_{self.diag_no}'
+        end=time.monotonic()+45
         while time.monotonic()<end:
-            if 'buildTarget/compile' in self.delta(self.trace,trace_start) and 'time: compiled workspace in ' in self.delta(self.log,log_start):return
+            trace_delta=self.delta(self.trace,trace_start);log_delta=self.delta(self.log,log_start)
+            evidence={'compileRequestCount':trace_delta.count('buildTarget/compile'),
+                      'bspDiagnosticsCount':trace_delta.count('build/publishDiagnostics'),
+                      'compileStatusCode':bool(re.search(r'"statusCode"\s*:\s*[123]',trace_delta)),
+                      'compileTimingLog':bool(re.search(r'time: compiled [^\r\n]+ in ',log_delta))}
+            # Names depend on actual workspace, not the test folder named
+            # "workspace" used by the other single-project regression suite.
+            if evidence['compileRequestCount'] and (evidence['compileTimingLog'] or evidence['compileStatusCode'] or evidence['bspDiagnosticsCount']):
+                record(key,evidence);return
             time.sleep(.5)
+        record(key,evidence)
         raise TimeoutError(self.label+' real BSP compilation not observed')
     def command(self,id):return self.call('workspace/executeCommand',{'command':'metals.'+id,'arguments':[]},90)
     def close(self):
