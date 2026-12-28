@@ -65,10 +65,10 @@ jobs:
           & $launcher --version
           $jdks = & $launcher --list-jdks
           $jdks
-          if ($jdks -notlike "*$env:JAVA_HOME*") { throw 'Spaced JDK discovery missing' }
+          if (-not ($jdks -like "*$env:JAVA_HOME*")) { throw 'Spaced JDK discovery missing' }
           $sbt = & $launcher --list-sbt
           $sbt
-          if ($sbt -notlike "*$env:SBT_SCRIPT*") { throw 'Spaced sbt.bat discovery missing' }
+          if (-not ($sbt -like "*$env:SBT_SCRIPT*")) { throw 'Spaced sbt.bat discovery missing' }
           & $launcher --check "--jdk=$env:JAVA_HOME" "--project-jdk=$env:JAVA_HOME" "--setting:string:sbtScript=$env:SBT_SCRIPT" '--setting:string:targetBuildTool=sbt' '--setting:boolean:defaultBspToBuildTool=true'
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/lsp_smoke.py
