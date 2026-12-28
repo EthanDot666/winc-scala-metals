@@ -6,6 +6,10 @@ on:
         description: 'Run full actual native architecture integration after reproducible build (disable only for unchanged-binary final metadata rebuild)'
         type: boolean
         default: true
+      windows_only:
+        description: 'Targeted Windows validation only (Linux evidence already available)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -105,23 +109,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: ubuntu-24.04
-            target: linux-x64
-            artifact: candidate-linux-x64
-            java_arch: x64
-          - runner: windows-2025
-            target: windows-x64
-            artifact: candidate-windows-x64
-            java_arch: x64
-          - runner: ubuntu-24.04-arm
-            target: linux-arm64
-            artifact: experimental-linux-arm64
-            java_arch: aarch64
-          - runner: windows-11-arm
-            target: windows-arm64
-            artifact: experimental-windows-arm64
-            java_arch: aarch64
+        include: ${{ fromJSON(inputs.windows_only && '[{"runner":"windows-2025","target":"windows-x64","artifact":"candidate-windows-x64","java_arch":"x64"},{"runner":"windows-11-arm","target":"windows-arm64","artifact":"experimental-windows-arm64","java_arch":"aarch64"}]' || '[{"runner":"ubuntu-24.04","target":"linux-x64","artifact":"candidate-linux-x64","java_arch":"x64"},{"runner":"windows-2025","target":"windows-x64","artifact":"candidate-windows-x64","java_arch":"x64"},{"runner":"ubuntu-24.04-arm","target":"linux-arm64","artifact":"experimental-linux-arm64","java_arch":"aarch64"},{"runner":"windows-11-arm","target":"windows-arm64","artifact":"experimental-windows-arm64","java_arch":"aarch64"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:

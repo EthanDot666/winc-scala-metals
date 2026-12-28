@@ -50,7 +50,7 @@ public class NativeDependenciesProbe {
       System.out.println("Windows JNI known folder resolved (path not printed)");
     }
     Path local=win?null:Files.createTempDirectory("ipcprobe");
-    String name=win?"winc-metals-probe-"+UUID.randomUUID():local.resolve("sock").toString();
+    String name=win?"\\\\.\\pipe\\winc-metals-probe-"+UUID.randomUUID():local.resolve("sock").toString();
     try (ServerSocket server=win?new Win32NamedPipeServerSocket(name):new UnixDomainServerSocket(name)) {
       var exchange=java.util.concurrent.CompletableFuture.runAsync(()->{
         try (Socket peer=server.accept()) {

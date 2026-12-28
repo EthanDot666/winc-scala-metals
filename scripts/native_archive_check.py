@@ -85,13 +85,30 @@ with tempfile.TemporaryDirectory(prefix='metals market test ') as td:
     runner_temp=pathlib.Path(os.environ.get('RUNNER_TEMP',str(tmp.parent)))
     with tempfile.TemporaryDirectory(prefix='mkt-',dir=runner_temp) as sbt_dir:
         sbt_root=pathlib.Path(sbt_dir)
-        proc=subprocess.run([sys.executable,str(ROOT/'tests/sbt_integration.py'),'--mode','bloop','--work',str(sbt_root/'work'),'--cache',str(sbt_root/'cache'),'--timeout','720'],env=env,timeout=1200)
+        mode='sbt' if TARGET=='windows-arm64' else 'bloop'
+        extra=[]
+        if mode=='sbt':
+            # The default Bloop 2.1.2 process on native Windows ARM64 loads a
+            # transitive x64 csjniutils DLL. Check direct, local named-pipe BSP.
+            sbtzip=sbt_root/'sbt.zip'
+            with urllib.request.urlopen('https://github.com/sbt/sbt/releases/download/v1.12.0/sbt-1.12.0.zip',timeout=180) as fr, sbtzip.open('wb') as fw:shutil.copyfileobj(fr,fw)
+            assert hashlib.sha256(sbtzip.read_bytes()).hexdigest()=='215b1dd4155a96cd839ab6dd7f42b781aa7606943cc2509ba0f44f7983dc5a92'
+            sbtdest=sbt_root/'sbt-nospace';extract(sbtzip,sbtdest)
+            sbtscript=(sbtdest/'sbt/bin/sbt.bat').resolve()
+            assert sbtscript.is_file() and not re.search(r'\s|%',str(sbtscript))
+            sysroot=pathlib.Path(env['SystemRoot'])
+            env['PATH']=os.pathsep.join(map(str,[sbtscript.parent,jdk/'bin',sysroot/'System32',sysroot,sysroot/'System32/WindowsPowerShell/v1.0']))
+            for key in ('SBT_HOME','SBT_OPTS','JAVA_OPTS','JDK_JAVA_OPTIONS','JAVA_TOOL_OPTIONS'):env.pop(key,None)
+            found=subprocess.check_output([str(sysroot/'System32/where.exe'),'sbt.bat'],env=env,text=True).splitlines()
+            assert [pathlib.Path(f).resolve() for f in found]==[sbtscript]
+            extra=['--sbt-script',str(sbtscript)]
+        proc=subprocess.run([sys.executable,str(ROOT/'tests/sbt_integration.py'),'--mode',mode,'--work',str(sbt_root/'work'),'--cache',str(sbt_root/'cache'),'--timeout','720']+extra,env=env,timeout=1200)
         # Preserve the narrow synthetic evidence even when a native upstream
         # library fails. Do not upload environment dumps or complete LSP traces.
         for name in ('summary.json','transport-evidence.json','stderr.log','user-sbt.log','workspace/.metals/metals.log'):
             f=sbt_root/'work'/name
             if f.is_file():shutil.copyfile(f,evidence/f.name)
-        mark('real_synthetic_bloop_integration',{'exit':proc.returncode})
+        mark('real_synthetic_'+mode+'_integration',{'exit':proc.returncode})
         if proc.returncode:raise SystemExit(proc.returncode)
     if deps.returncode:raise SystemExit(deps.returncode)
 print(TARGET,'official Winc stable CLI, native dependency/launcher, real Metals LSP and project BSP passed',flush=True)
