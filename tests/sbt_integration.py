@@ -204,10 +204,17 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
         contents=await_log(["Connected to build server","Imported build","indexed workspace"],a.timeout)
         assert observed["configuration"],"workspace/configuration not observed"
         summary["import_seconds"]=round(time.monotonic()-start,2)
-        summary["peak_import_sample"]=import_peak
-        idle_until=time.monotonic()+10
+        summary["peak_import_sample"]=dict(import_peak)
+        # Indexing completion is NOT compilation completion. On Windows the
+        # first compiler bridge may take >10s to build; do not issue PC queries
+        # until the actual compile finishes, then sample after a quiet interval.
+        contents=await_log(["time: compiled workspace"],180)
+        summary["initial_compile_completed_seconds"]=round(time.monotonic()-start,2)
+        summary["peak_until_initial_compile"]=dict(import_peak)
+        idle_until=time.monotonic()+15
         while time.monotonic()<idle_until:pump(.5)
-        summary["memory_after_index_idle"]=memory()
+        summary["memory_after_compile_15s"]=memory()
+        summary["initial_compile_log"]=[x for x in contents.splitlines() if "compiling workspace" in x or "compiled workspace" in x or "Compilation completed" in x][-8:]
         summary["build_connection_log"]=[x for x in contents.splitlines() if "connected to build server" in x.lower() or "Imported build" in x or "indexed workspace" in x][-8:]
         if windows and a.mode=="sbt":
             # Evidence from the actual sbt endpoint (not merely targetBuildTool).
@@ -242,20 +249,33 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
                 test();summary[name]="pass";print(name,"pass",flush=True)
             except Exception as e:
                 summary[name]="fail";summary[name+"_error"]=repr(e)[:1400];failures.append(name);print(name,"fail",repr(e)[:300],flush=True)
+        logpath=proj/".metals/metals.log"
         def hover():
             h=q(11,"textDocument/hover",{"textDocument":doc,"position":call})
+            summary["hover_excerpt"]=str(h)[:1200]
             assert h and "twice" in str(h) and "Int" in str(h),h
         def cross_definition():
+            before=logpath.stat().st_size
             d=q(12,"textDocument/definition",{"textDocument":doc,"position":call})
+            summary["cross_file_definition_response"]=d
+            with logpath.open("rb") as f:f.seek(before);delta=f.read().decode(errors="replace")
+            fallback="Trying to guess the definition" in delta or "empty definition using pc" in delta
+            summary["cross_file_definition_source"]="fallback logged" if fallback else "no fallback logged (specific PC vs semanticdb source not established)"
             assert d and "Library.scala" in str(d),d
         def dependency_definition():
+            before=logpath.stat().st_size
             d=q(13,"textDocument/definition",{"textDocument":doc,"position":position(2,"Component",2)})
+            summary["spinal_dependency_definition_response"]=d
+            with logpath.open("rb") as f:f.seek(before);delta=f.read().decode(errors="replace")
+            summary["spinal_dependency_definition_source"]="fallback logged" if "Trying to guess the definition" in delta or "empty definition using pc" in delta else "no fallback logged (specific source not established)"
             assert d and ("Component.scala" in str(d) or "Component.class" in str(d)),d
         def completion():
             comp=q(14,"textDocument/completion",{"textDocument":doc,"position":position(5,"answer",3),"context":{"triggerKind":1}})
+            summary["completion_count"]=len(comp.get("items",[])) if isinstance(comp,dict) else len(comp or [])
             assert comp and "answer" in str(comp),str(comp)[:500]
         def inlays():
             hints=q(15,"textDocument/inlayHint",{"textDocument":doc,"range":{"start":{"line":0,"character":0},"end":{"line":len(text.splitlines()),"character":0}}})
+            summary["inlay_count"]=len(hints or [])
             assert hints and "Int" in str(hints),hints
         def diagnostics():
             bad=text.replace("val inferred = Library.answer","val inferred: String = Library.answer")
@@ -267,9 +287,11 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
                 while time.monotonic()<deadline and not diagnostic:
                     pump(.5)
                     for ev in events:
-                        if ev["method"]=="textDocument/publishDiagnostics" and ev["params"]["uri"]==demo.as_uri():
+                        if ev["method"]=="textDocument/publishDiagnostics" and urllib.parse.unquote(ev["params"]["uri"]).lower()==urllib.parse.unquote(demo.as_uri()).lower():
                             for diag in ev["params"]["diagnostics"]:
                                 if diag.get("severity")==1 and ("type mismatch" in diag["message"].lower() or "required" in diag["message"].lower()):diagnostic=diag;break
+                summary["diagnostic_notifications"]=sum(ev["method"]=="textDocument/publishDiagnostics" for ev in events)
+                if diagnostic:summary["type_mismatch_excerpt"]=diagnostic.get("message","")[:1000]
                 assert diagnostic,"missing type mismatch diagnostic"
             finally:
                 demo.write_text(text);notify("textDocument/didChange",{"textDocument":{"uri":demo.as_uri(),"version":3},"contentChanges":[{"text":text}]})
@@ -312,6 +334,8 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
         raise
     finally:
         summary.setdefault("peak_import_sample",import_peak)
+        if logpath:=proj/".metals/metals.log":
+            if logpath.exists():summary["semantic_refresh_unsupported_logged"]="LanguageClient.refreshSemanticTokens(LanguageClient.java:189)" in logpath.read_text(errors="replace")
         if "memory_after_interactions" not in summary:summary["memory_at_end_or_failure"]=memory()
         (work/"summary.json").write_text(json.dumps(summary,indent=2)+"\n")
         # Only terminate the explicitly created process group (not unrelated Java).

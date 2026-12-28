@@ -96,3 +96,22 @@ peak 1,031,692 KiB, including sbt build JVM 603,028 and Metals 407,832 KiB. The
 sample 10s after indexing: Bloop JVM 479,748, Metals 666,536, launcher 6,692,
 conhost children 14,092 KiB, total 1,167,068 KiB (~1,140 MiB). Compilation was
 just finishing, so this is not a long-term settled idle memory measurement.
+
+[Second Bloop run](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52303688958)
+corrected cursor positions and completed every independent assertion plus normal
+shutdown. Server connection verified, actual cross-file and SpinalHDL dependency
+locations returned. Cross-file lookup had a logged PC/semanticdb-miss and
+fallback guess; therefore do not claim it was a verified semantic lookup.
+Hover returned null, completion empty, inlay hints empty, and no deliberate type
+mismatch diagnostic was observed. The probe happened before the initial compiler
+bridge/compilation finished (query at 13:23:34; compile completion 13:23:41),
+and the same upstream `refreshSemanticTokens` UnsupportedOperationException
+was logged. The next targeted validation waits for actual compile completion and
+15 seconds settling before probing, preserving the real Winc capability set.
+
+Concurrent real sbt runMain compiled three files, printed 42, exit 0. Sampled
+peak working set 1,705,888 KiB (~1.63 GiB): Metals 695,248, Bloop 450,496, user
+sbt 539,576 and launcher/conhost 20,568 KiB. At actual normal LSP shutdown plus
+3 and 11 seconds no launcher or tracked Java descendants remained. This is a
+real lifecycle observation of the managed process tree, not an assertion that
+all other Java processes on a user's computer stop.
