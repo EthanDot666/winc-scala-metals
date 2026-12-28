@@ -271,3 +271,67 @@ Windows runner、Temurin 21、Bloop 2.1.2。实际用 `jcmd PID VM.flags` 核实
 上游依据：[Metals 1.6.9 UserConfiguration](https://github.com/scalameta/metals/blob/v1.6.9/metals/src/main/scala/scala/meta/internal/metals/UserConfiguration.scala#L804-L811)、
 [BloopServers 实际 Java options 替换](https://github.com/scalameta/metals/blob/v1.6.9/metals/src/main/scala/scala/meta/internal/metals/BloopServers.scala#L368-L377)、
 [Bloop Rifle 2.1.2 原始源码](https://repo.maven.apache.org/maven2/ch/epfl/scala/bloop-rifle_2.13/2.1.2/bloop-rifle_2.13-2.1.2-sources.jar)（`bloop/rifle/BloopRifleConfig.scala`）。
+
+## 第七轮：同堆上限，G1 与 Bloop 官方 ZGC 空闲回收对照
+
+此前压低 heap 未带来显著工作集收益，这次保持 Metals 1024 MiB / Bloop
+768 MiB 上限、初始128 MiB、4 CPU、Temurin21 和同一工程；Metals 始终是 G1，
+只对照 Bloop 上一轮的自定义 G1 参数与完整官方 Bloop Rifle 2.1.2 ZGC 默认
+选项补充相同堆/CPU参数。两次均真实 `jcmd VM.flags -all` 验证实际 GC/堆。
+
+初始全部6项语义通过，恢复故意引入的类型错误后，确认实际编译完成和诊断
+清空，再自然空闲 0/30/60/120 秒；期间没有调用 System.gc、GC.run 等强制
+GC。120秒后再做全部6项语义，两个配置均通过（包括实际类型错误诊断）；
+重激活请求全部完成耗时 0.56/0.98s，独立 sbt runMain 都输出42、exit0，
+正常停止后3秒、11秒跟踪进程均为空。短时间单次样本，不能保证任意工程或
+长时间稳定占用。没有实测 Winc Windows GUI。
+
+| 自然空闲 | G1 总工作集 | ZGC 总工作集 | G1 私有分配/提交量 | ZGC 私有分配/提交量 |
+|---|---:|---:|---:|---:|
+| 0 s | 1252.77 MiB | 1833.50 MiB | 1301.85 MiB | 1205.37 MiB |
+| 30 s | 1207.30 MiB | 1332.82 MiB | 1264.25 MiB | 1176.77 MiB |
+| 60 s | 1206.58 MiB | 1324.68 MiB | 1263.88 MiB | 1159.91 MiB |
+| 120 s | 995.43 MiB | 1208.28 MiB | 1264.50 MiB | 1168.37 MiB |
+
+这里“工作集”是 `Win32_Process.WorkingSetSize` 进程树求和，含共享/映射
+页，不代表独占物理 RAM；“私有分配/提交量”是同一进程树的
+`Win32_Process.PrivatePageCount / 1024`，不是驻留内存，也不是 Windows
+任务管理器默认“内存”列（活动私有工作集）的实测值。参见微软
+[Win32_Process](https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-process)
+与 [PROCESS_MEMORY_COUNTERS_EX2](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters_ex2)
+的不同计数器定义。
+
+120秒时，ZGC 进程树私有分配比 G1 少约 **96 MiB**，Bloop 本体少约
+107 MiB，但报告的总工作集反而高约 213 MiB。ZGC 这次自己从初始值下降
+约625 MiB，G1下降约257 MiB；两种工作集下降都可能受 OS 页面驻留变化和
+映射影响，不能把这些差值都称为“物理内存被 GC 释放”。并发 runMain 采样峰
+G1/ZGC 为 1567.38/1676.27 MiB。**没有证据支持强制切换 GC 作为通用低内存
+优化**，生产默认配置不变，也未增加新的设置或发布相同安装包。
+
+若仅希望自己在小工程中复现 ZGC profile，现有 v0.2.0 的 `构建 · Bloop JVM
+参数` 已可填写这份完整替换列表（Metals 堆上限仍为1024）：
+
+```json
+[
+  "-Xss4m",
+  "-XX:MaxInlineLevel=20",
+  "-XX:+UseZGC",
+  "-XX:ZUncommitDelay=30",
+  "-XX:ZCollectionInterval=5",
+  "-XX:+IgnoreUnrecognizedVMOptions",
+  "-Dbloop.ignore-sig-int=true",
+  "-Xms128m",
+  "-Xmx768m",
+  "-XX:ActiveProcessorCount=4"
+]
+```
+
+这是实测 profile，不是新的默认值。实际 JDK21 Bloop 启动后有
+`UseZGC=true`、`ZUncommit=true`、`ZUncommitDelay=30`、`ZCollectionInterval=5`。
+同样的参数在独立 Windows Temurin17.0.21.1 `java -version`、打印实际 JVM
+flags 的启动探针也成功（exit0，128/768 MiB 堆与所有 ZGC/uncommit 参数生效）；
+**没有**用 JDK17 跑完整 Scala 工程。设置后必须确保是新启动的 Bloop daemon，
+避免把复用的旧 Java 进程误认为新设置已生效。
+
+真实 CI：[G1 自然空闲对照](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52309325069)、
+[官方选项 ZGC 对照 + 独立 JDK17 探针](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52310518228)。

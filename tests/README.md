@@ -181,3 +181,56 @@ controlled comparison of upstream default GC/uncommit options plus explicit
 heap caps is appropriate for longer idle measurement; it is not a result of
 this round. Winc plugin already exposes these settings; no production code
 changed and no duplicate release was built.
+
+## Round 7: equal-heap natural idle, G1 versus Bloop upstream ZGC options
+
+Both official Windows jobs at revision `a7b5974`, fresh identical synthetic
+projects, Temurin21 for the full language service, same Metals/Bloop Xmx
+1024/768 MiB and both Xms128 MiB/4 CPU. Metals remains G1. The ZGC profile adds
+all seven exact Bloop Rifle 2.1.2 built-in default options to the same Bloop
+heap/CPU list; this is a comparison of the official option profile, not an
+isolated claim about GC algorithm alone.
+
+- [G1 control 52309325069](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52309325069),
+  success: jcmd actual `UseG1GC=true`, Xms128/Xmx768 for Bloop, Xmx1024 for Metals.
+- [ZGC 52310518228](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52310518228),
+  success: Bloop live jcmd actual `UseZGC=true`, `ZUncommit=true`,
+  `ZUncommitDelay=30`, `ZCollectionInterval=5`, ThreadStackSize4096, MaxInlineLevel20,
+  Xms128/Xmx768/4 CPU; Metals still G1/1024. Independent Windows Temurin17.0.21.1
+  startup probe exit0 and the same heap/ZGC/uncommit flags; no full JDK17 LSP claim.
+
+Initial 6/6 semantics each, actual restored compile and cleared previous diagnostics
+verified before idle. Pumped LSP responses without initiating user edits/requests
+or forcing GC for 120 seconds, sampled at 0/30/60/120 targets. Reactivation repeated
+6/6 each (0.56s G1, 0.98s ZGC), actual `runMain smoke.Main` 42/exit 0, shutdown
+pass, no tracked Java/launcher descendants at 3s/11s.
+
+| Time | G1 total working set KiB | ZGC total working set KiB | G1 private allocation/commit KiB | ZGC private allocation/commit KiB |
+|---|---:|---:|---:|---:|
+| 0s | 1,282,832 | 1,877,508 | 1,333,092 | 1,234,300 |
+| 30s | 1,236,272 | 1,364,808 | 1,294,596 | 1,205,008 |
+| 60s | 1,235,536 | 1,356,468 | 1,294,212 | 1,187,744 |
+| 120s | 1,019,324 | 1,237,276 | 1,294,852 | 1,196,412 |
+
+Bloop alone at120s: G1 working set 383,204/private commit 516,840 KiB; ZGC
+560,472/407,596 KiB. Thus ZGC total private allocation was ~96 MiB lower but
+reported total working set ~213 MiB higher, and Bloop private allocation ~107 MiB
+lower. Total working set is aggregate `Win32_Process.WorkingSetSize` and can
+include shared/mapped pages; private allocation uses `PrivatePageCount` as the
+private commit indicator, not physical resident usage. Do not assert either
+represents exclusive RAM or equate it to the Task Manager active-private working
+set column. Microsoft's `PROCESS_MEMORY_COUNTERS_EX2` distinguishes commit charge
+and private working set. Working-set reductions with roughly unchanged private
+commit are not proof of heap uncommit; the OS can change page residency.
+
+G1 vs official ZGC profile import/index time 60.08 / 51.36s, initial compile
+78.91 / 65.41s, peak through initial compile 1173.53 / 1698.60 MiB, concurrent
+runMain sampled peak 1567.38 / 1676.27 MiB. Independent machines, one short run
+per profile; no general performance, long-term idle or large-project guarantee.
+The immediate post-reactivation memory sample is subject to the 2s process
+snapshot cache (both reactivations finished within 1 second); not a verified fresh
+working-set jump. The subsequent concurrent samples are actual repeated polls.
+
+Result: ZGC profile is usable, but the counters diverge and do not support an
+unconditional memory-saving recommendation. Keep production settings unchanged;
+existing v0.2.0 JSON settings suffice. No new installer or release.

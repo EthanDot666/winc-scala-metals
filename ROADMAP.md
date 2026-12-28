@@ -163,3 +163,20 @@ release. The GUI remains untested until a real graphical environment is used.
   Private commit is optionally recorded but is not resident memory.
 - No production default changes or redundant release. Short synthetic sample
   only; no guarantee of long-term memory return or larger project behavior.
+
+### Round 7 final results
+- Official Windows G1/ZGC #52309325069 / #52310518228 both success, exact JVM
+  flags via jcmd, same explicit caps and project. Independent Windows JDK17.0.21.1
+  flags probe passed; full runtime JDK21. Initial 6/6, restored compile/diagnostic
+  clear, natural 0/30/60/120s, reactivation 6/6, actual runMain42/exit0, normal
+  stops and no tracked descendants 3/11s. No forced GC.
+- Total WorkingSetSize (KiB) G1 1282832,1236272,1235536,1019324; ZGC
+  1877508,1364808,1356468,1237276. Private allocation/commit indicator at120s
+  G1 1294852, ZGC 1196412 KiB. ZGC private commit lower ~96 MiB but reported
+  working set higher ~213 MiB. Counters differ; do not claim exclusive RAM or
+  equate to Task Manager private working set. Single samples, no general guarantee.
+- No need for further GC profiles or production setting changes. No duplicate
+  binary release. Exact user-facing profile and caveats in README.
+- Next independent announced round candidate: Winc official stable market
+  registry schema and reproducible packaging validation, Windows/Linux x64 first,
+  no unsupported arch claims or actual registry PR.
