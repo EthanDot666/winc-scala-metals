@@ -123,3 +123,20 @@ licenses remain intact. See [LICENSE](LICENSE) and [third-party notices](plugin/
 - 本轮不增加新二进制版本（运行代码未变）。[测试证据和复现说明](tests/README.md)；
   下一步在支持 named pipe 的 Windows 或有本机 Unix domain socket 的 Linux
   环境，用同一工程 fresh worktrees 完成真实 BSP 对比。
+
+## Third-party distribution material / 第三方分发材料
+
+The packaged Metals runtime includes 161 original pinned Maven JARs. The
+[v0.1.0 corresponding source and notices supplement](https://github.com/EthanDot666/winc-scala-metals/releases/download/v0.1.0/third-party-sources-notices-0.1.0.zip)
+contains the exact available source classifiers (159/161), original POMs,
+embedded notices and supplementary license evidence, the full JOL 0.17
+upstream source tag including build files, upstream H2 license/disclaimer,
+and explicit license metadata discrepancies. The two missing source classifiers
+are empty/aggregate artifacts with no class files. See the supplementary
+`FINAL-LICENSE-EVIDENCE.md` for details. The MITNC license applies only to
+original plugin/launcher code and documentation; it does not restrict upstream
+components. `collect_third_party.py`, `complete_notices.py` and
+`finalize_notices.py` reproduce the collection stages (public upstream materials;
+Git historical tags/remote source content must still be verified). The source
+supplement ships alongside the original binary ZIP; it is not a replacement
+for the installation ZIP.

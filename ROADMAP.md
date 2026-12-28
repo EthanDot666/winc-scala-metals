@@ -44,3 +44,10 @@ sbt launcher detection/browse with explicit path role. Add startup diagnostics
 and tests for path spaces, invalid explicit values, portable Winc fallback and
 config restart behavior. Explore native Winc stable integration safely;
 full BSP test remains pending a host supporting local IPC. Announce before start.
+
+## Round 3 — Feishu announced 2026-12-28 20:30 UTC+08
+- JDK/PATH detection, separate project JDK, sbt executable selection and startup
+  diagnostics in progress. Public distribution audit in parallel. Exact Maven
+  source/POM/notice material collected (159/161 source classifiers; two empty
+  or aggregate JARs), full JOL tag, H2 license, license evidence and discrepancy
+  notes. Supplement attached to v0.1.0 without replacing the binary ZIP.
