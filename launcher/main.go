@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-const version = "Scala Metals for Winc 0.1.0 / Metals 1.6.9"
+const version = "Scala Metals for Winc 0.2.0 / Metals 1.6.9"
 
 type options struct {
 	jdk, projectJDK string
@@ -153,9 +153,18 @@ func run() error {
 		case "--launcher-path":
 			fmt.Println(executable + "\tBundled Metals 1.6.9")
 			return nil
-		case "--list-jdks":
-			for _, j := range detectJDKs() {
+		case "--list-jdks", "--list-project-jdks":
+			minimum := 17
+			if args[0] == "--list-project-jdks" {
+				minimum = 8
+			}
+			for _, j := range detectJDKsMin(minimum) {
 				fmt.Printf("%s\tJDK %s — %s\n", j.Home, j.Text, j.Home)
+			}
+			return nil
+		case "--list-sbt":
+			for _, p := range detectSbt() {
+				fmt.Printf("%s\t%s\n", p, p)
 			}
 			return nil
 		case "--winc-main":
@@ -175,7 +184,7 @@ func run() error {
 		return e
 	}
 	if o.projectJDK != "" {
-		pj, e := jdkFrom(o.projectJDK)
+		pj, e := jdkFromMin(o.projectJDK, 8)
 		if e != nil {
 			return fmt.Errorf("project JDK: %w", e)
 		}
@@ -183,13 +192,26 @@ func run() error {
 	} else {
 		o.settings["javaHome"] = j.Home
 	}
+	if path, ok := o.settings["sbtScript"].(string); ok {
+		validated, err := validateSbt(path)
+		if err != nil {
+			return err
+		}
+		o.settings["sbtScript"] = validated
+	}
 	jar := filepath.Join(dir, "metals-server.jar")
 	if !existing(jar) {
 		return fmt.Errorf("bundled Metals JAR missing: %s", jar)
 	}
 	if check {
 		fmt.Fprintln(os.Stderr, version)
-		fmt.Fprintf(os.Stderr, "JDK: %s (%s)\nHeap: %d–%d MiB\n", j.Home, j.Text, o.min, o.max)
+		fmt.Fprintf(os.Stderr, "Metals JDK: %s (%s)\nProject JDK: %s\nHeap: %d–%d MiB\n", j.Home, j.Text, o.settings["javaHome"], o.min, o.max)
+		if p, ok := o.settings["sbtScript"]; ok {
+			fmt.Fprintln(os.Stderr, "sbt executable:", p)
+		} else {
+			fmt.Fprintln(os.Stderr, "sbt executable: Metals default (select a detected local script in plugin settings if needed)")
+		}
+		fmt.Fprintf(os.Stderr, "Build tool: %v; native BSP preferred: %v\n", o.settings["targetBuildTool"], o.settings["defaultBspToBuildTool"])
 		cmd := exec.Command(j.Java, "-version")
 		cmd.Stdout = os.Stderr
 		cmd.Stderr = os.Stderr

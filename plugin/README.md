@@ -19,17 +19,17 @@ Author: Ethan Dot.
    ethan.scala-metals/runtime/metals.exe）。这是 Winc 0.4.0 的真实限制：
    languageServers 命令只能引用 setting:key，不能引用 plugin:dir；
    Winc 发现菜单和命令却支持插件目录。详见官方 v0.4.0 插件 schema/源码。
-3. “Metals JDK 目录”留空/Auto：自动找 JAVA_HOME、PATH，再到常见安装目录
+3. “Metals JDK 目录”留空/Auto：自动找 JAVA_HOME、PATH 中每个绝对目录，再到常见安装目录（按实际版本数字排序）
    （例如 Windows Program Files 的 Java/Adoptium/Microsoft/Corretto 等和
    ~/.jdks、Linux /usr/lib/jvm），需 JDK 17+，验证 java/javac/release 文件。
    展开菜单即自动列出候选；或 Browse 选择 JDK 根目录。错误的显式路径不会
-   悄悄回退。推荐 17/21/25。工程 JDK 可另选，默认使用同一 JDK。
+   悄悄回退。推荐 17/21/25。工程 JDK 8+ 可另选，默认使用同一 JDK；这不代表具体的 sbt/Scala 版本一定支持 JDK 8。
 4. 搜索并运行 Scala Metals: Check bundled JDK and heap 验证设置（不启动语言
-   服务器、不导入工程），检查输出 JDK 路径和 JVM heap。
+   服务器、不导入工程），检查输出 Metals JDK、工程 JDK、JVM heap、构建工具/BSP 首选项和所选 sbt 路径。
 5. 语言服务器设置中选择 Scala → metals。确认 Winc “自动启动语言服务器”、
    LSP 初始化超时（建议 90 秒）；打开含 build.sbt 的整个工程根目录，再启动
    Scala 服务器。旧的自定义 lsp.commands.scala 若还在会覆盖插件，需清除。
-6. 重新打开/重启当前 Scala LSP 以应用更改。首次构建导入可能联网、产生
+6. 设置保存后使用 Winc “Restart Language Server” （重启语言服务器）应用更改。Winc v0.4.0 源码 stop_lsp(key, true) 重新读取启动配置并等待原进程握手退出；因此不能依赖启动参数的实时热更新。首次构建导入可能联网、产生
    .metals/.bloop 等辅助文件并启动 sbt/Bloop JVM；不建议与同工程 VS Code
    Metals 同时导入。包本身不另起 JVM，只有 Winc 启动 LSP 才运行 metals.exe
    并由其启动 JVM（Winc 自带进程生命周期管理）。保留独立进程/内存管理方式。
@@ -86,7 +86,7 @@ worksheet 需要 Winc 对应能力才显示。MCP Server 不自动开启。
     python3 generate_manifest.py
     (cd launcher && go test ./... && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../plugin/runtime/metals . && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../plugin/runtime/metals.exe .)
     winc plugin check plugin
-    winc plugin pack plugin -o winc-scala-metals-0.1.0.zip
+    winc plugin pack plugin -o winc-scala-metals-0.2.0.zip
     JAVA_HOME=/path/to/jdk python3 tests/lsp_smoke.py
 
 License: our code MITNC-1.0 (MIT + NO CLAUDE); third-party dependencies' original
@@ -140,3 +140,10 @@ components. `collect_third_party.py`, `complete_notices.py` and
 Git historical tags/remote source content must still be verified). The source
 supplement ships alongside the original binary ZIP; it is not a replacement
 for the installation ZIP.
+
+## v0.2.0 — 第三轮工具链发现与诊断
+
+- 工程 JDK 与 Metals JDK 的发现菜单分离：前者扫描 JDK 8+，后者 17+；自动识别按 JAVA_HOME、PATH 每个绝对目录、常见安装目录的顺序。候选版本按数字比较，避免 21.0.9 排在 21.0.13 之前。
+- 新的 sbt 路径发现菜单扫描本机 PATH 及常用安装目录，只验证文件而不执行任意候选。可浏览手动指定绝对路径；未设置仍保持 Metals 原默认行为，不引入 Scala CLI 或额外 Java。选中无效路径会报明确错误，不悄悄回退。
+- Check bundled JDK and heap 展示 Metals JDK/工程 JDK/heap/sbt/BSP 首选配置，不打印额外 JVM 参数，避免诊断暴露其中可能存在的凭据。真正的构建服务器选择仍由 Metals 和工程的 BSP 文件决定。
+- 自定义便携版 Winc 路径仍需从本插件发现菜单选一次 Bundled Metals 1.6.9；不会冒用 Winc nightly API。Windows UI 和真实 BSP 稳定索引仍有前述验证限制。

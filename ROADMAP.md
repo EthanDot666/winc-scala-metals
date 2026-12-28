@@ -51,3 +51,22 @@ full BSP test remains pending a host supporting local IPC. Announce before start
   source/POM/notice material collected (159/161 source classifiers; two empty
   or aggregate JARs), full JOL tag, H2 license, license evidence and discrepancy
   notes. Supplement attached to v0.1.0 without replacing the binary ZIP.
+
+### Round 3 verification
+- Native Go launcher v0.2.0: tests for JDK 8 project versus 17+ server, JAVA_HOME
+  precedence, enumerating PATH, invalid explicit path (no fallback), numeric
+  version ordering, paths with spaces and sbt executable discovery. Go test/vet
+  passed. Windows x64 cross-compiled; Linux x64 actually ran Temurin JDK 21.
+- Actual `--check` prints JDKs, heap and preference, starts only `java -version`.
+  Real Metals 1.6.9 initialize/workspace-config/shutdown smoke passed.
+  Winc stable source restart path resets launch config and waits for old process;
+  no GUI/Windows test was possible. Both versions expose 46 native settings.
+- Official stable CLI check/pack: 0 errors/0 warnings, 223 files, all 161 JAR
+  digests unchanged, both executable formats, ZIP CRC. v0.2.0 installer
+  125126269 bytes SHA256 5c174c7edc5d2aab39d3ba0237b9a70af1335498ace6709d3a426285173ab3f1.
+- Source notice supplement 42129255 bytes SHA256
+  14ea287f9fc821629b39defbf50bcac6e7c51f2bd530aae7481147f8390c6722,
+  563 entries; exact source digests (159) and additional copyright digests (17)
+  all verified; supplement also applies to v0.2.0 because the runtime JARs match.
+  Upstream Coursier POM/tag mismatch and Unroll POM-declared MIT with no separate
+  copyright header are explicitly documented. No original release replaced.

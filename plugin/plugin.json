@@ -5,7 +5,7 @@
   "id": "ethan.scala-metals",
   "name": "%plugin.name%",
   "description": "%plugin.description%",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "winc": ">=0.4.0,<0.5.0",
   "license": "LicenseRef-MITNC-1.0",
   "categories": [
@@ -302,7 +302,7 @@
               "linux": "${plugin:dir}/runtime/metals"
             },
             "args": [
-              "--list-jdks"
+              "--list-project-jdks"
             ],
             "shell": false
           }
@@ -415,9 +415,22 @@
         "key": "sbtScript",
         "title": "%sbtScript.title%",
         "description": "%sbtScript.description%",
-        "type": "file",
+        "type": "choice",
         "page": "languageServers",
-        "default": ""
+        "default": "",
+        "discover": {
+          "browse": "file",
+          "command": {
+            "command": {
+              "windows": "${plugin:dir}/runtime/metals.exe",
+              "linux": "${plugin:dir}/runtime/metals"
+            },
+            "args": [
+              "--list-sbt"
+            ],
+            "shell": false
+          }
+        }
       },
       {
         "key": "millScript",
