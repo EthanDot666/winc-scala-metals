@@ -3,7 +3,8 @@
 Native Winc **0.4.0 stable** Scala language-server plugin. Includes the previously
 built standalone Metals **1.6.9** launcher architecture and all 161 original
 dependency JARs, and an adapted launcher accepting Winc plugin settings. JDK
-is not included. No extra GUI/browser/Node process. Windows x64 and Linux x64.
+is not included. No extra GUI/browser/Node process. Windows x64 and Linux x64
+combined installer; separate Linux ARM64 runtime is now validated.
 Author: Ethan Dot.
 
 The v0.3.0 packaging work retains the offline Winc 0.4.0 x64 combined
@@ -76,6 +77,15 @@ worksheet 需要 Winc 对应能力才显示。MCP Server 不自动开启。
 语言服务日志给出原因。
 
 ## 验证与限制
+- 官方 GitHub Actions 原生 x64 Windows/Linux 和 Linux ARM64 均完成真实
+  Metals 1.6.9 + Bloop 2.1.2 + sbt 1.12.0 / Scala 2.12 / SpinalHDL
+  工程导入和 6/6 LSP 语义断言、单独 sbt runMain=42。
+  [四架构初次 CI 实证](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52315171255)。
+  Windows x64 关闭 11s 后无跟踪进程，Linux 两架构的 Bloop 后台 JVM 仍可见，
+  不等同于停止 Metals 后全部 JVM 清理。
+- Windows ARM64 原生 JDK21 和 Winc CLI、Metals LSP 初始化成功；默认
+  Bloop 的独立传递依赖 csjniutils 0.3.3 加载 x64 DLL 时失败，不能承诺默认
+  模式可用；不自行替换原始第三方 DLL。详细状态见 MARKET-STATUS.md。
 - 官方 Winc 0.4.0 Linux CLI check/pack，Windows x64 和 Linux x64 编译。
 - Go 单元测试（JVM 参数、类型化 JSON、配置合并和之前 shutdown 修复）。
 - 使用真实独立 Temurin JDK 21、官方 Metals 1.6.9 JAR 运行 LSP，

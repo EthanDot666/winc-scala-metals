@@ -96,7 +96,7 @@ with tempfile.TemporaryDirectory(prefix='metals market test ') as td:
             sbtdest=sbt_root/'sbt-nospace';extract(sbtzip,sbtdest)
             sbtscript=(sbtdest/'sbt/bin/sbt.bat').resolve()
             assert sbtscript.is_file() and not re.search(r'\s|%',str(sbtscript))
-            sysroot=pathlib.Path(env['SystemRoot'])
+            sysroot=pathlib.Path(env['SYSTEMROOT'])
             env['PATH']=os.pathsep.join(map(str,[sbtscript.parent,jdk/'bin',sysroot/'System32',sysroot,sysroot/'System32/WindowsPowerShell/v1.0']))
             for key in ('SBT_HOME','SBT_OPTS','JAVA_OPTS','JDK_JAVA_OPTIONS','JAVA_TOOL_OPTIONS'):env.pop(key,None)
             found=subprocess.check_output([str(sysroot/'System32/where.exe'),'sbt.bat'],env=env,text=True).splitlines()

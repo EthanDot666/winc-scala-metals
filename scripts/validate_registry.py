@@ -20,10 +20,11 @@ with tempfile.TemporaryDirectory(prefix='official-winc-registry-') as tmp:
     package=types.ModuleType('pinned_registry');package.ROOT=d;package.__path__=[str(d/'registry')];sys.modules[package.__name__]=package
     spec=importlib.util.spec_from_file_location('pinned_registry.manifest',d/'registry/manifest.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
     m=module.parse_manifest((ROOT/'plugins/scala-metals/plugin.json').read_bytes())
-    pending=False
+    pending=False;missing=[]
     try:module.validate_manifest(m,repository=REPO)
     except ValueError as e:
-        if not a.allow_pending_architectures or str(e)!='Missing prebuilt programs — linux-arm64, windows-arm64' or set(m['main']['binaries'])!={'linux-x64','windows-x64'}:raise
+        targets=set(m['main']['binaries']);missing=sorted({'linux-arm64','windows-arm64'}-targets)
+        if not a.allow_pending_architectures or not missing or str(e)!='Missing prebuilt programs — '+', '.join(missing) or not {'linux-x64','windows-x64'}<=targets or not targets<={'linux-x64','windows-x64','linux-arm64','windows-arm64'}:raise
         pending=True;print('OFFICIAL REGISTRY BLOCKER:',e)
     if a.candidate:
         module.validate_manifest(module.parse_manifest(a.candidate.read_bytes()),repository=REPO)
@@ -41,6 +42,6 @@ name = "Ethan Dot"
 github = "EthanDot666"
 '''
     Draft202012Validator(json.loads((d/'schemas/registration.schema.json').read_bytes())).validate(tomllib.loads(proposal))
-    note='# LOCAL DRY-RUN ONLY; NOT SUBMITTED'+(' — BLOCKED: official Registry requires both ARM64 assets' if pending else ' — official manifest/registration validation passed; review still required')+'\n'
+    note='# LOCAL DRY-RUN ONLY; NOT SUBMITTED'+(' — BLOCKED: official Registry requires '+', '.join(missing) if pending else ' — official manifest/registration validation passed; review still required')+'\n'
     text=note+proposal;print('Pinned official Registry commit:',COMMIT);print(text,end='')
     if a.output:a.output.parent.mkdir(parents=True,exist_ok=True);a.output.write_text(text,encoding='utf-8')

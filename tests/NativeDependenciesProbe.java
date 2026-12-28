@@ -58,7 +58,16 @@ public class NativeDependenciesProbe {
           peer.getOutputStream().write(43);peer.getOutputStream().flush();
         } catch(Exception e){throw new RuntimeException(e);}
       });
-      try (Socket client=win?new Win32NamedPipeSocket(name):new UnixDomainSocket(name)) {
+      // Server accept creates the named-pipe instance asynchronously. Retry only
+      // this fresh local test pipe until it exists; no TCP or global settings.
+      Socket opened=null; java.io.IOException last=null;
+      long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+      do {
+        try { opened=win?new Win32NamedPipeSocket(name):new UnixDomainSocket(name); }
+        catch(java.io.IOException ex) {last=ex;if(!win)throw ex;Thread.sleep(50);}
+      } while(opened==null && System.nanoTime()<deadline);
+      if(opened==null)throw last;
+      try (Socket client=opened) {
         client.getOutputStream().write(42);client.getOutputStream().flush();
         if(client.getInputStream().read()!=43)throw new IllegalStateException("wrong response");
       }
