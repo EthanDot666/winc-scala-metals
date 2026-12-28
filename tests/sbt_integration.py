@@ -208,7 +208,7 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
         idle_until=time.monotonic()+10
         while time.monotonic()<idle_until:pump(.5)
         summary["memory_after_index_idle"]=memory()
-        summary["build_connection_log"]=[x for x in contents.splitlines() if "Connected to build server" in x or "Imported build" in x or "indexed workspace" in x][-8:]
+        summary["build_connection_log"]=[x for x in contents.splitlines() if "connected to build server" in x.lower() or "Imported build" in x or "indexed workspace" in x][-8:]
         if windows and a.mode=="sbt":
             # Evidence from the actual sbt endpoint (not merely targetBuildTool).
             active_files=list(proj.glob("target/**/active.json"))+list(home.glob(".sbt/**/active.json"))
@@ -232,35 +232,51 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
         summary["transport_evidence"]=proof
         (work/"transport-evidence.json").write_text(json.dumps(proof,indent=2)+"\n")
         print("build import/index complete",summary["import_seconds"],summary["build_connection_log"],proof,flush=True)
-        h=q(11,"textDocument/hover",{"textDocument":doc,"position":position(4,"twice",1)})
-        assert h and "twice" in str(h) and "Int" in str(h),h;summary["hover"]="pass"
-        d=q(12,"textDocument/definition",{"textDocument":doc,"position":position(4,"twice",1)})
-        assert d and "Library.scala" in str(d),d;summary["cross_file_definition"]="pass"
-        d=q(13,"textDocument/definition",{"textDocument":doc,"position":position(2,"Component",2)})
-        assert d and ("Component.scala" in str(d) or "Component.class" in str(d)),d;summary["spinal_dependency_definition"]="pass"
-        comp=q(14,"textDocument/completion",{"textDocument":doc,"position":position(5,"answer",3),"context":{"triggerKind":1}})
-        assert comp and "answer" in str(comp),str(comp)[:500];summary["completion"]="pass"
-        hints=q(15,"textDocument/inlayHint",{"textDocument":doc,"range":{"start":{"line":0,"character":0},"end":{"line":len(text.splitlines()),"character":0}}})
-        assert hints and "Int" in str(hints),hints;summary["inlay_hints"]="pass"
-        print("hover, definitions, completion and inlay hints passed",flush=True)
-        bad=text.replace("val inferred = Library.answer","val inferred: String = Library.answer")
-        demo.write_text(bad)
-        notify("textDocument/didChange",{"textDocument":{"uri":demo.as_uri(),"version":2},"contentChanges":[{"text":bad}]})
-        notify("textDocument/didSave",{"textDocument":doc,"text":bad})
-        deadline=time.monotonic()+100
-        diagnostic=None
-        while time.monotonic()<deadline and not diagnostic:
-            pump(.5)
-            for ev in events:
-                if ev["method"]=="textDocument/publishDiagnostics" and ev["params"]["uri"]==demo.as_uri():
-                    for diag in ev["params"]["diagnostics"]:
-                        if diag.get("severity")==1 and ("type mismatch" in diag["message"].lower() or "required" in diag["message"].lower()):diagnostic=diag;break
-        assert diagnostic, "missing type mismatch diagnostic"
-        summary["diagnostics"]="pass"
+        # Query the *call*, not the earlier variable name `twiceValue`. On the
+        # first Windows run, definition on the declaration correctly returned
+        # Demo.scala; that assertion was a test-position bug, not a server bug.
+        call=position(4,"Library.twice",len("Library.")+1)
+        failures=[]
+        def semantic(name,test):
+            try:
+                test();summary[name]="pass";print(name,"pass",flush=True)
+            except Exception as e:
+                summary[name]="fail";summary[name+"_error"]=repr(e)[:1400];failures.append(name);print(name,"fail",repr(e)[:300],flush=True)
+        def hover():
+            h=q(11,"textDocument/hover",{"textDocument":doc,"position":call})
+            assert h and "twice" in str(h) and "Int" in str(h),h
+        def cross_definition():
+            d=q(12,"textDocument/definition",{"textDocument":doc,"position":call})
+            assert d and "Library.scala" in str(d),d
+        def dependency_definition():
+            d=q(13,"textDocument/definition",{"textDocument":doc,"position":position(2,"Component",2)})
+            assert d and ("Component.scala" in str(d) or "Component.class" in str(d)),d
+        def completion():
+            comp=q(14,"textDocument/completion",{"textDocument":doc,"position":position(5,"answer",3),"context":{"triggerKind":1}})
+            assert comp and "answer" in str(comp),str(comp)[:500]
+        def inlays():
+            hints=q(15,"textDocument/inlayHint",{"textDocument":doc,"range":{"start":{"line":0,"character":0},"end":{"line":len(text.splitlines()),"character":0}}})
+            assert hints and "Int" in str(hints),hints
+        def diagnostics():
+            bad=text.replace("val inferred = Library.answer","val inferred: String = Library.answer")
+            events.clear();demo.write_text(bad)
+            notify("textDocument/didChange",{"textDocument":{"uri":demo.as_uri(),"version":2},"contentChanges":[{"text":bad}]})
+            notify("textDocument/didSave",{"textDocument":doc,"text":bad})
+            try:
+                deadline=time.monotonic()+100;diagnostic=None
+                while time.monotonic()<deadline and not diagnostic:
+                    pump(.5)
+                    for ev in events:
+                        if ev["method"]=="textDocument/publishDiagnostics" and ev["params"]["uri"]==demo.as_uri():
+                            for diag in ev["params"]["diagnostics"]:
+                                if diag.get("severity")==1 and ("type mismatch" in diag["message"].lower() or "required" in diag["message"].lower()):diagnostic=diag;break
+                assert diagnostic,"missing type mismatch diagnostic"
+            finally:
+                demo.write_text(text);notify("textDocument/didChange",{"textDocument":{"uri":demo.as_uri(),"version":3},"contentChanges":[{"text":text}]})
+                notify("textDocument/didSave",{"textDocument":doc,"text":text})
+        for name,fn in [("hover",hover),("cross_file_definition",cross_definition),("spinal_dependency_definition",dependency_definition),("completion",completion),("inlay_hints",inlays),("diagnostics",diagnostics)]:semantic(name,fn)
         summary["memory_after_interactions"]=memory()
-        print("diagnostics passed; RSS (KiB)",summary["memory_after_interactions"],flush=True)
-        demo.write_text(text);notify("textDocument/didChange",{"textDocument":{"uri":demo.as_uri(),"version":3},"contentChanges":[{"text":text}]})
-        notify("textDocument/didSave",{"textDocument":doc,"text":text})
+        print("semantic checks complete; working-set/RSS KiB",summary["memory_after_interactions"],flush=True)
         # Run an independent user-style sbt command while Metals is still live. It may
         # fail due to an environment lock; record the real result separately.
         mjar=root/"plugin/runtime/lib/org/scalameta/metals_2.13/1.6.9/metals_2.13-1.6.9.jar"
@@ -287,6 +303,7 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
         summary["shutdown"]="pass"
         time.sleep(3);summary["after_shutdown"]=memory()
         time.sleep(8);summary["after_shutdown_11s"]=memory()
+        if failures:raise RuntimeError("semantic assertions failed: "+", ".join(failures))
     except Exception as e:
         summary["error"]=repr(e)
         print("FAIL",repr(e),flush=True)

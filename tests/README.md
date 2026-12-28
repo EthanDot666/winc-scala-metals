@@ -74,3 +74,25 @@ alter real user projects to reproduce a restricted cloud host.
 - [Third run](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52300783171): Windows native Go test/vet/build, actual spaced JDK/BAT detection and Metals stdio smoke again passed. Setting `sbtScript` blank changed the generated relay classpath to the project's `.bsp/sbt-launch.jar` and `bspConfig` succeeded in 15s. **It did not fix the error**: sbt still discovered the spaced `sbt.bat` from the runner PATH and generated the same URI-encoded `-Dsbt.script`, so Metals added `file://` and sbt reported Windows CreateProcess error 2 six times. No connected build and no full-project hover/definition/completion/diagnostic/inlay assertions passed. Peak sampled working set 880,824 KiB (~860 MiB): launcher 6,492; Metals 388,560; sbt 471,596; other children 14,176 KiB. Blank alone is not a demonstrated solution. A future isolated test can choose a physical no-space sbt installation path (and ensure no conflicting spaced executable on PATH), regenerate only the synthetic `.bsp`, and validate local IPC and full semantic requests. Until verified, use the default Bloop preference rather than promising a direct-BSP workaround; do not silently rewrite a user's explicit executable or open TCP.
 
 Exact failure evidence is retained in the Actions run artifacts (7-day retention). The important result lines and process samples above are durable in this repository. The Windows validation workflow is manually dispatched and does not release binaries. No GUI was tested.
+
+## Round 5, first Bloop run
+
+[Windows default Bloop run](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52302943854)
+exercised official Bloop v2.1.2 with actual local-domain socket BSP. The BSP trace
+identified `displayName=bloop`, `build/initialize`, and `workspace/buildTargets`.
+`sbt bloopInstall` succeeded in 15s; connected in 7.29s, imported in 0.23s and
+indexed in 15s (43.02s elapsed). Three Scala files really compiled. The test's
+first definition probe was incorrectly positioned on `twiceValue`, not
+`Library.twice`; returning Demo.scala was correct for that position. The hover
+probe had the same positioning weakness. The run is a real build connection and
+compilation, not a full semantic pass. Subsequent assertions did not run.
+A corrected exact-call test checks each assertion separately and always attempts
+normal LSP shutdown after checks. The code does not suppress the actual upstream
+semantic-token refresh warning (LSP4J UnsupportedOperationException); Winc stable
+advertises that capability, so the transport test preserves it.
+
+Observed Windows sampled working sets (not exclusive/private memory): import
+peak 1,031,692 KiB, including sbt build JVM 603,028 and Metals 407,832 KiB. The
+sample 10s after indexing: Bloop JVM 479,748, Metals 666,536, launcher 6,692,
+conhost children 14,092 KiB, total 1,167,068 KiB (~1,140 MiB). Compilation was
+just finishing, so this is not a long-term settled idle memory measurement.
