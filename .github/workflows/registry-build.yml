@@ -1,0 +1,190 @@
+name: Reproduce Registry candidate and native Scala integration
+on:
+  workflow_dispatch:
+    inputs:
+      native_tests:
+        description: 'Run full actual native architecture integration after reproducible build (disable only for unchanged-binary final metadata rebuild)'
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Restore exact Maven release JARs (all 161 pinned SHA256)
+        run: |
+          python prepare_runtime.py
+          python generate_manifest.py
+          git diff --exit-code -- plugin/plugin.json plugin/locales plugin/LICENSE-GO.txt plugin/LICENSE-GO-PATENTS.txt
+      - name: Two identical reproducible builds from source
+        run: |
+          python scripts/package.py
+          python scripts/verify_packages.py dist/registry
+          python scripts/package.py --output dist/rebuild
+          diff -rq dist/registry dist/rebuild
+          git diff --exit-code -- plugin/plugin.json plugins/scala-metals
+      - name: Official Registry schema and actual pinned validator dry-run (not submitted)
+        run: |
+          python -m venv "$RUNNER_TEMP/registry-check"
+          "$RUNNER_TEMP/registry-check/bin/python" -m pip install --disable-pip-version-check -r scripts/registry-requirements.txt
+          "$RUNNER_TEMP/registry-check/bin/python" scripts/validate_registry.py --candidate dist/registry/candidate-manifest-all.json --allow-pending-architectures --output dist/registry/registry-dry-run.toml
+      - name: Verify existing corresponding third-party source/notice supplement
+        run: |
+          curl --fail --location --retry 2 --max-time 180 -o "$RUNNER_TEMP/third-party.zip" 'https://github.com/EthanDot666/winc-scala-metals/releases/download/v0.1.0/third-party-sources-notices-0.1.0.zip'
+          echo "14ea287f9fc821629b39defbf50bcac6e7c51f2bd530aae7481147f8390c6722  $RUNNER_TEMP/third-party.zip" | sha256sum -c -
+          python - "$RUNNER_TEMP/third-party.zip" <<'PY'
+          import sys,json,zipfile
+          from pathlib import Path
+          z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None
+          rows=json.loads(z.read('LICENSE-THIRD-PARTY-INVENTORY.json'));deps=json.loads(Path('DEPENDENCIES.json').read_text())
+          assert {x['binary']:x['binarySha256'] for x in rows}=={d['path']:d['sha256'] for d in deps}
+          assert 'FINAL-LICENSE-EVIDENCE.md' in z.namelist()
+          print('All existing 161 corresponding source/notice inventory hashes match candidate')
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-linux-x64
+          path: dist/registry/*-linux-x64.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-windows-x64
+          path: dist/registry/*-windows-x64.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: experimental-linux-arm64
+          path: dist/registry/*-linux-arm64.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: experimental-windows-arm64
+          path: dist/registry/*-windows-arm64.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: combined-x64
+          path: dist/registry/winc-scala-metals-0.3.0.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-metadata
+          path: |
+            dist/registry/candidate-manifest-all.json
+            dist/registry/confirmed-targets.json
+            dist/registry/SHA256SUMS-*.txt
+            dist/registry/registry-dry-run.toml
+          if-no-files-found: error
+          retention-days: 7
+  native:
+    name: Actual ${{ matrix.target }} packaged Registry layout and Scala integration
+    needs: build
+    if: inputs.native_tests
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: linux-x64
+            artifact: candidate-linux-x64
+            java_arch: x64
+          - runner: windows-2025
+            target: windows-x64
+            artifact: candidate-windows-x64
+            java_arch: x64
+          - runner: ubuntu-24.04-arm
+            target: linux-arm64
+            artifact: experimental-linux-arm64
+            java_arch: aarch64
+          - runner: windows-11-arm
+            target: windows-arm64
+            artifact: experimental-windows-arm64
+            java_arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Temurin JDK21 native
+        if: matrix.target != 'windows-arm64'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          architecture: ${{ matrix.java_arch }}
+      - name: Exact official Microsoft OpenJDK21 native Windows ARM64
+        if: matrix.target == 'windows-arm64'
+        shell: pwsh
+        run: |
+          # Temurin 21.0.13.1+2 does not publish Windows ARM64 JDK ZIP.
+          # Use the checksum published by Microsoft's OpenJDK download page.
+          $zip = Join-Path $env:RUNNER_TEMP 'microsoft-jdk-21-win-arm64.zip'
+          Invoke-WebRequest 'https://aka.ms/download-jdk/microsoft-jdk-21.0.13.1-1-windows-aarch64.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne '3545c14d3706dbea3165e8ab9bcc157f62ebed0da917b984cc02f577597ec991') { throw 'Official JDK SHA256 mismatch' }
+          $root = Join-Path $env:RUNNER_TEMP 'ms-jdk-arm64'
+          Expand-Archive $zip -DestinationPath $root
+          $java = @(Get-ChildItem $root -Recurse -Filter java.exe | Where-Object { $_.Directory.Name -eq 'bin' })
+          if ($java.Count -ne 1) { throw 'Unexpected JDK ZIP' }
+          $jdk = $java[0].Directory.Parent.FullName
+          "JAVA_HOME=$jdk" >> $env:GITHUB_ENV
+          "$jdk\bin" >> $env:GITHUB_PATH
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidate-metadata
+          path: dist/ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: endsWith(matrix.target, '-x64')
+        with:
+          name: combined-x64
+          path: dist/ci
+      - name: Native Go tests and vet (no network modules)
+        shell: bash
+        env:
+          GOTOOLCHAIN: local
+          GOPROXY: 'off'
+        run: |
+          go env GOOS GOARCH GOVERSION
+          go -C launcher test -v ./...
+          go -C launcher vet ./...
+      - name: Materialize actual Registry archive, stable Winc CLI and real JVM/Bloop integration
+        run: python -X utf8 scripts/native_archive_check.py dist/ci ${{ matrix.target }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: native-evidence-${{ matrix.target }}
+          path: dist/ci/native-evidence-${{ matrix.target }}/
+          if-no-files-found: ignore
+          retention-days: 7

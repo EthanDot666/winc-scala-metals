@@ -180,3 +180,18 @@ release. The GUI remains untested until a real graphical environment is used.
 - Next independent announced round candidate: Winc official stable market
   registry schema and reproducible packaging validation, Windows/Linux x64 first,
   no unsupported arch claims or actual registry PR.
+
+## Round 8 — Feishu announcement confirmed (Registry preparation)
+- Build deterministic v0.3.0 candidate native launcher archives and combined
+  x64 installer; all 161 original Maven hashes, Go1.27.5, exact action commits,
+  official pinned Winc package hashes, corresponding source/notice supplement.
+- Actual registry validator confirms both x64/arm64 required for each OS, not
+  just a permissive schema. Initial tracked x64-only draft is blocked; four
+  candidate binaries are experimental until true real Windows/Linux native
+  architecture validation. No Registry PR or nightly.
+- Native official Windows ARM64 Microsoft JDK21 ZIP exact vendor SHA (Temurin
+  does not offer that Windows ARM64 release); x64/Linux ARM64 Temurin21.
+  Check PE/ELF machine identity, actual Java/Go architecture, stable Winc check,
+  actual bundled native dependencies/local IPC and real LSP/Bloop semantic suite.
+- Registry placement `.winc-bin` differs from the combined `runtime` layout;
+  both preserve actual discovery and the portable/custom path fallback.

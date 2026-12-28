@@ -32,6 +32,7 @@ for entry in deps:
 runtime.joinpath("licenses").mkdir(exist_ok=True)
 shutil.copyfile(base/"redistributable-licenses/Apache-2.0.txt",runtime/"licenses/Apache-2.0.txt")
 shutil.copyfile(base/"redistributable-licenses/GO-LICENSE.txt",base/"plugin/LICENSE-GO.txt")
+shutil.copyfile(base/"redistributable-licenses/GO-PATENTS.txt",base/"plugin/LICENSE-GO-PATENTS.txt")
 shutil.copyfile(base/"DEPENDENCIES.json",runtime/"DEPENDENCIES.json")
 cp=" ".join(quote(x["path"],safe="/-_.") for x in deps)
 def fold(s):
@@ -39,21 +40,31 @@ def fold(s):
     while b:lines.append(b" "+b[:69]);b=b[69:]
     return b"\r\n".join(lines)+b"\r\n"
 manifest=fold("Manifest-Version: 1.0")+fold("Main-Class: scala.meta.metals.Main")+fold("Class-Path: "+cp)+b"\r\n"
-with zipfile.ZipFile(runtime/"metals-server.jar","w",zipfile.ZIP_DEFLATED) as z:
-    zi=zipfile.ZipInfo("META-INF/MANIFEST.MF",(2026,1,1,0,0,0));zi.compress_type=zipfile.ZIP_DEFLATED;z.writestr(zi,manifest)
-with zipfile.ZipFile(base/"plugin/LICENSE-THIRD-PARTY-NOTICES.zip","w",zipfile.ZIP_DEFLATED) as out:
+def deterministic_entry(z,name,data):
+    # Store already compressed dependencies/notice data without relying on the
+    # host zlib version or wall-clock ZIP timestamps.
+    zi=zipfile.ZipInfo(name,(1980,1,1,0,0,0));zi.create_system=3
+    zi.external_attr=0o100644<<16;zi.compress_type=zipfile.ZIP_STORED
+    z.writestr(zi,data)
+with zipfile.ZipFile(runtime/"metals-server.jar","w",zipfile.ZIP_STORED) as z:
+    deterministic_entry(z,"META-INF/MANIFEST.MF",manifest)
+with zipfile.ZipFile(base/"plugin/LICENSE-THIRD-PARTY-NOTICES.zip","w",zipfile.ZIP_STORED) as out:
     for entry in deps:
         jar=runtime/entry["path"]
         with zipfile.ZipFile(jar) as z:
             for n in z.namelist():
                 name=PurePosixPath(n).name.lower()
                 if not n.endswith("/") and (name in ("about.html","about.htm","epl-v10.html","epl-v20.html","epl-1.0.html","epl-2.0.html") or "about_files/" in n.lower() or name.startswith(("license","notice","copying","copyright","third-party","thirdparty"))):
-                    out.writestr(entry["path"]+"/"+n,z.read(n))
+                    deterministic_entry(out,entry["path"]+"/"+n,z.read(n))
 sources=[]
 for entry in deps:
     item=dict(entry)
-    item["mavenSourceArtifact"]=entry["upstream"][:-4]+"-sources.jar"
-    item["mavenPom"]=entry["upstream"][:-4]+".pom"
+    # Maven classifier names (e.g. jline's jdk8 binary) use the artifact's
+    # canonical version source/POM names, not binary classifier suffixes.
+    rel=PurePosixPath(entry["path"]);artifact,version=rel.parts[-3:-1]
+    folder=entry["upstream"].rsplit("/",1)[0]
+    item["mavenSourceArtifact"]=folder+"/"+artifact+"-"+version+"-sources.jar"
+    item["mavenPom"]=folder+"/"+artifact+"-"+version+".pom"
     sources.append(item)
 (base/"plugin/LICENSE-THIRD-PARTY-SOURCES.json").write_text(json.dumps(sources,indent=2,ensure_ascii=False)+"\n")
 print(len(deps),"unchanged pinned jars")

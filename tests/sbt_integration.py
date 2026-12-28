@@ -25,7 +25,7 @@ if not 16<=a.metals_xms<=a.metals_xmx or not 256<=a.metals_xmx<=32768:parser.err
 if not 16<=a.bloop_xms<=a.bloop_xmx or not 256<=a.bloop_xmx<=32768:parser.error("invalid Bloop heap")
 root=pathlib.Path(__file__).resolve().parent.parent
 windows=os.name=="nt"
-launcher=root/"plugin/runtime"/("metals.exe" if windows else "metals")
+launcher=pathlib.Path(os.environ.get("METALS_TEST_LAUNCHER",str(root/"plugin/runtime"/("metals.exe" if windows else "metals")))).resolve()
 jdk=pathlib.Path(os.environ["JAVA_HOME"]).resolve()
 java=jdk/"bin"/("java.exe" if windows else "java")
 assert (jdk/"bin"/("javac.exe" if windows else "javac")).is_file()
@@ -416,7 +416,7 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
         if (a.strict_low_heap or a.long_idle) and failures:
             summary["concurrent_user_sbt"]={"skipped":"profile failed earlier assertions"}
         else:
-            mjar=root/"plugin/runtime/lib/org/scalameta/metals_2.13/1.6.9/metals_2.13-1.6.9.jar"
+            mjar=launcher.parent/"lib/org/scalameta/metals_2.13/1.6.9/metals_2.13-1.6.9.jar"
             sbtjar=work/"sbt-launch.jar"
             with zipfile.ZipFile(mjar) as z:sbtjar.write_bytes(z.read("sbt-launch.jar"))
             with (work/"user-sbt.log").open("wb") as tasklog:

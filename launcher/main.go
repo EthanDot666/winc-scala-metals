@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-const version = "Scala Metals for Winc 0.2.0 / Metals 1.6.9"
+const version = "Scala Metals for Winc 0.3.0 / Metals 1.6.9"
 
 type options struct {
 	jdk, projectJDK string

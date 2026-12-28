@@ -3,7 +3,7 @@
 No editor GUI, network-free initialize/shutdown; no build import is asserted."""
 import json, os, pathlib, queue, subprocess, sys, tempfile, threading, time
 root=pathlib.Path(__file__).resolve().parent.parent
-launcher=root/"plugin/runtime"/("metals.exe" if os.name=="nt" else "metals")
+launcher=pathlib.Path(os.environ.get("METALS_TEST_LAUNCHER",str(root/"plugin/runtime"/("metals.exe" if os.name=="nt" else "metals")))).resolve()
 jdk=os.environ["JAVA_HOME"]
 with tempfile.TemporaryDirectory(prefix="metals-smoke-") as path:
     folder=pathlib.Path(path); source=folder/"Demo.scala"

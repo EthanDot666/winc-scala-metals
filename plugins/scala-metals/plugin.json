@@ -1,0 +1,655 @@
+{
+  "$schema": "https://winc.si/schema/plugin.schema.json",
+  "manifestVersion": 1,
+  "type": "code",
+  "id": "ethan.scala-metals",
+  "name": "%plugin.name%",
+  "description": "%plugin.description%",
+  "version": "0.3.0",
+  "winc": ">=0.4.0,<0.5.0",
+  "license": "LicenseRef-MITNC-1.0",
+  "categories": [
+    "languages",
+    "tools"
+  ],
+  "platforms": [
+    "windows",
+    "linux"
+  ],
+  "permissions": [
+    "process"
+  ],
+  "main": {
+    "command": {
+      "windows": "\"${plugin:dir}/.winc-bin/metals.exe\" --winc-main",
+      "linux": "\"${plugin:dir}/.winc-bin/metals\" --winc-main"
+    },
+    "files": [
+      "LICENSE",
+      "LICENSE-GO.txt",
+      "LICENSE-GO-PATENTS.txt",
+      "LICENSE-THIRD-PARTY.md",
+      "LICENSE-THIRD-PARTY-NOTICES.zip",
+      "LICENSE-THIRD-PARTY-SOURCES.json",
+      "DEPENDENCIES.json"
+    ],
+    "binaries": {
+      "linux-x64": {
+        "url": "https://github.com/EthanDot666/winc-scala-metals/releases/download/v0.3.0/winc-scala-metals-0.3.0-linux-x64.zip",
+        "size": 134560579,
+        "sha256": "f7f58bec73f0de84e70570cbd1390a724800640066dd7c1ff709c7eb375b5f52"
+      },
+      "windows-x64": {
+        "url": "https://github.com/EthanDot666/winc-scala-metals/releases/download/v0.3.0/winc-scala-metals-0.3.0-windows-x64.zip",
+        "size": 134681295,
+        "sha256": "91bd0bc1bfb0068eb4d5e66e592cd620f7f0c680ef4db830f1002bd8f952d2cb"
+      }
+    }
+  },
+  "contributes": {
+    "settings": [
+      {
+        "key": "launcherPath",
+        "title": "%launcherPath.title%",
+        "description": "%launcherPath.description%",
+        "type": "choice",
+        "page": "languageServers",
+        "default": "",
+        "discover": {
+          "browse": "file",
+          "command": {
+            "command": {
+              "windows": "${plugin:dir}/.winc-bin/metals.exe",
+              "linux": "${plugin:dir}/.winc-bin/metals"
+            },
+            "args": [
+              "--launcher-path"
+            ],
+            "shell": false
+          },
+          "auto": {
+            "windows": "~/AppData/Roaming/winc/plugins/ethan.scala-metals/.winc-bin/metals.exe",
+            "linux": "~/.config/winc/plugins/ethan.scala-metals/.winc-bin/metals"
+          }
+        }
+      },
+      {
+        "key": "jdkPath",
+        "title": "%jdkPath.title%",
+        "description": "%jdkPath.description%",
+        "type": "choice",
+        "page": "languageServers",
+        "default": "",
+        "discover": {
+          "browse": "folder",
+          "command": {
+            "command": {
+              "windows": "${plugin:dir}/.winc-bin/metals.exe",
+              "linux": "${plugin:dir}/.winc-bin/metals"
+            },
+            "args": [
+              "--list-jdks"
+            ],
+            "shell": false
+          }
+        }
+      },
+      {
+        "key": "projectJdkPath",
+        "title": "%projectJdkPath.title%",
+        "description": "%projectJdkPath.description%",
+        "type": "choice",
+        "page": "languageServers",
+        "default": "",
+        "discover": {
+          "browse": "folder",
+          "command": {
+            "command": {
+              "windows": "${plugin:dir}/.winc-bin/metals.exe",
+              "linux": "${plugin:dir}/.winc-bin/metals"
+            },
+            "args": [
+              "--list-project-jdks"
+            ],
+            "shell": false
+          }
+        }
+      },
+      {
+        "key": "minHeapMiB",
+        "title": "%minHeapMiB.title%",
+        "description": "%minHeapMiB.description%",
+        "type": "number",
+        "page": "languageServers",
+        "default": 128,
+        "min": 16,
+        "max": 32768,
+        "integer": true
+      },
+      {
+        "key": "maxHeapMiB",
+        "title": "%maxHeapMiB.title%",
+        "description": "%maxHeapMiB.description%",
+        "type": "number",
+        "page": "languageServers",
+        "default": 1024,
+        "min": 256,
+        "max": 32768,
+        "integer": true
+      },
+      {
+        "key": "extraJvmOptions",
+        "title": "%extraJvmOptions.title%",
+        "description": "%extraJvmOptions.description%",
+        "type": "string",
+        "page": "languageServers",
+        "default": "[]",
+        "multiline": true
+      },
+      {
+        "key": "disableShowMessageRequest",
+        "title": "%disableShowMessageRequest.title%",
+        "description": "%disableShowMessageRequest.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": true
+      },
+      {
+        "key": "autoImportBuilds",
+        "title": "%autoImportBuilds.title%",
+        "description": "%autoImportBuilds.description%",
+        "type": "choice",
+        "page": "languageServers",
+        "default": "initial",
+        "options": [
+          "off",
+          "initial",
+          "all"
+        ]
+      },
+      {
+        "key": "targetBuildTool",
+        "title": "%targetBuildTool.title%",
+        "description": "%targetBuildTool.description%",
+        "type": "choice",
+        "page": "languageServers",
+        "default": "sbt",
+        "options": [
+          "auto",
+          "sbt",
+          "mill",
+          "scala-cli",
+          "gradle",
+          "mvn",
+          "bazel",
+          "deder"
+        ]
+      },
+      {
+        "key": "defaultBspToBuildTool",
+        "title": "%defaultBspToBuildTool.title%",
+        "description": "%defaultBspToBuildTool.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "bloopSbtAlreadyInstalled",
+        "title": "%bloopSbtAlreadyInstalled.title%",
+        "description": "%bloopSbtAlreadyInstalled.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "bloopVersion",
+        "title": "%bloopVersion.title%",
+        "description": "%bloopVersion.description%",
+        "type": "string",
+        "page": "languageServers",
+        "default": ""
+      },
+      {
+        "key": "bloopJvmProperties",
+        "title": "%bloopJvmProperties.title%",
+        "description": "%bloopJvmProperties.description%",
+        "type": "string",
+        "page": "languageServers",
+        "default": "",
+        "multiline": true
+      },
+      {
+        "key": "sbtScript",
+        "title": "%sbtScript.title%",
+        "description": "%sbtScript.description%",
+        "type": "choice",
+        "page": "languageServers",
+        "default": "",
+        "discover": {
+          "browse": "file",
+          "command": {
+            "command": {
+              "windows": "${plugin:dir}/.winc-bin/metals.exe",
+              "linux": "${plugin:dir}/.winc-bin/metals"
+            },
+            "args": [
+              "--list-sbt"
+            ],
+            "shell": false
+          }
+        }
+      },
+      {
+        "key": "millScript",
+        "title": "%millScript.title%",
+        "description": "%millScript.description%",
+        "type": "file",
+        "page": "languageServers",
+        "default": ""
+      },
+      {
+        "key": "mavenScript",
+        "title": "%mavenScript.title%",
+        "description": "%mavenScript.description%",
+        "type": "file",
+        "page": "languageServers",
+        "default": ""
+      },
+      {
+        "key": "gradleScript",
+        "title": "%gradleScript.title%",
+        "description": "%gradleScript.description%",
+        "type": "file",
+        "page": "languageServers",
+        "default": ""
+      },
+      {
+        "key": "scalaCliLauncher",
+        "title": "%scalaCliLauncher.title%",
+        "description": "%scalaCliLauncher.description%",
+        "type": "file",
+        "page": "languageServers",
+        "default": ""
+      },
+      {
+        "key": "customProjectRoot",
+        "title": "%customProjectRoot.title%",
+        "description": "%customProjectRoot.description%",
+        "type": "string",
+        "page": "languageServers",
+        "default": ""
+      },
+      {
+        "key": "fallbackScalaVersion",
+        "title": "%fallbackScalaVersion.title%",
+        "description": "%fallbackScalaVersion.description%",
+        "type": "string",
+        "page": "languageServers",
+        "default": "automatic"
+      },
+      {
+        "key": "enableBestEffort",
+        "title": "%enableBestEffort.title%",
+        "description": "%enableBestEffort.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "verboseCompilation",
+        "title": "%verboseCompilation.title%",
+        "description": "%verboseCompilation.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "excludedPackages",
+        "title": "%excludedPackages.title%",
+        "description": "%excludedPackages.description%",
+        "type": "string",
+        "page": "languageServers",
+        "default": "",
+        "multiline": true
+      },
+      {
+        "key": "symbolPrefixes",
+        "title": "%symbolPrefixes.title%",
+        "description": "%symbolPrefixes.description%",
+        "type": "string",
+        "page": "languageServers",
+        "default": "",
+        "multiline": true
+      },
+      {
+        "key": "enableSemanticHighlighting",
+        "title": "%enableSemanticHighlighting.title%",
+        "description": "%enableSemanticHighlighting.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": true
+      },
+      {
+        "key": "superMethodLensesEnabled",
+        "title": "%superMethodLensesEnabled.title%",
+        "description": "%superMethodLensesEnabled.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "inlayHints.inferredTypes.enable",
+        "title": "%inlayHints.inferredTypes.enable.title%",
+        "description": "%inlayHints.inferredTypes.enable.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "inlayHints.implicitArguments.enable",
+        "title": "%inlayHints.implicitArguments.enable.title%",
+        "description": "%inlayHints.implicitArguments.enable.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "inlayHints.implicitConversions.enable",
+        "title": "%inlayHints.implicitConversions.enable.title%",
+        "description": "%inlayHints.implicitConversions.enable.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "inlayHints.typeParameters.enable",
+        "title": "%inlayHints.typeParameters.enable.title%",
+        "description": "%inlayHints.typeParameters.enable.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "inlayHints.hintsInPatternMatch.enable",
+        "title": "%inlayHints.hintsInPatternMatch.enable.title%",
+        "description": "%inlayHints.hintsInPatternMatch.enable.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "inlayHints.byNameParameters.enable",
+        "title": "%inlayHints.byNameParameters.enable.title%",
+        "description": "%inlayHints.byNameParameters.enable.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "inlayHints.namedParameters.enable",
+        "title": "%inlayHints.namedParameters.enable.title%",
+        "description": "%inlayHints.namedParameters.enable.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "inlayHints.hintsXRayMode.enable",
+        "title": "%inlayHints.hintsXRayMode.enable.title%",
+        "description": "%inlayHints.hintsXRayMode.enable.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "inlayHints.closingLabels.enable",
+        "title": "%inlayHints.closingLabels.enable.title%",
+        "description": "%inlayHints.closingLabels.enable.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "scalafmtConfigPath",
+        "title": "%scalafmtConfigPath.title%",
+        "description": "%scalafmtConfigPath.description%",
+        "type": "file",
+        "page": "languageServers",
+        "default": ""
+      },
+      {
+        "key": "scalafixConfigPath",
+        "title": "%scalafixConfigPath.title%",
+        "description": "%scalafixConfigPath.description%",
+        "type": "file",
+        "page": "languageServers",
+        "default": ""
+      },
+      {
+        "key": "scalafixRulesDependencies",
+        "title": "%scalafixRulesDependencies.title%",
+        "description": "%scalafixRulesDependencies.description%",
+        "type": "string",
+        "page": "languageServers",
+        "default": "",
+        "multiline": true
+      },
+      {
+        "key": "scalafixLintEnabled",
+        "title": "%scalafixLintEnabled.title%",
+        "description": "%scalafixLintEnabled.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "enableStripMarginOnTypeFormatting",
+        "title": "%enableStripMarginOnTypeFormatting.title%",
+        "description": "%enableStripMarginOnTypeFormatting.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": true
+      },
+      {
+        "key": "enableIndentOnPaste",
+        "title": "%enableIndentOnPaste.title%",
+        "description": "%enableIndentOnPaste.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "javaFormat.eclipseConfigPath",
+        "title": "%javaFormat.eclipseConfigPath.title%",
+        "description": "%javaFormat.eclipseConfigPath.description%",
+        "type": "file",
+        "page": "languageServers",
+        "default": ""
+      },
+      {
+        "key": "javaFormat.eclipseProfile",
+        "title": "%javaFormat.eclipseProfile.title%",
+        "description": "%javaFormat.eclipseProfile.description%",
+        "type": "string",
+        "page": "languageServers",
+        "default": ""
+      },
+      {
+        "key": "worksheetScreenWidth",
+        "title": "%worksheetScreenWidth.title%",
+        "description": "%worksheetScreenWidth.description%",
+        "type": "number",
+        "page": "languageServers",
+        "default": 120,
+        "min": 20,
+        "max": 400,
+        "integer": true
+      },
+      {
+        "key": "worksheetCancelTimeout",
+        "title": "%worksheetCancelTimeout.title%",
+        "description": "%worksheetCancelTimeout.description%",
+        "type": "number",
+        "page": "languageServers",
+        "default": 4,
+        "min": 1,
+        "max": 120,
+        "integer": true
+      },
+      {
+        "key": "defaultShell",
+        "title": "%defaultShell.title%",
+        "description": "%defaultShell.description%",
+        "type": "string",
+        "page": "languageServers",
+        "default": ""
+      }
+    ],
+    "languageServers": [
+      {
+        "language": "scala",
+        "command": "${setting:launcherPath}",
+        "args": [
+          "--jdk=${setting:jdkPath}",
+          "--project-jdk=${setting:projectJdkPath}",
+          "--min-heap=${setting:minHeapMiB}",
+          "--max-heap=${setting:maxHeapMiB}",
+          "--jvm-options=${setting:extraJvmOptions}",
+          "--disable-show-message-request=${setting:disableShowMessageRequest}",
+          "--setting:string:autoImportBuilds=${setting:autoImportBuilds}",
+          "--setting:string:targetBuildTool=${setting:targetBuildTool}",
+          "--setting:boolean:defaultBspToBuildTool=${setting:defaultBspToBuildTool}",
+          "--setting:boolean:bloopSbtAlreadyInstalled=${setting:bloopSbtAlreadyInstalled}",
+          "--setting:string:bloopVersion=${setting:bloopVersion}",
+          "--setting:array:bloopJvmProperties=${setting:bloopJvmProperties}",
+          "--setting:string:sbtScript=${setting:sbtScript}",
+          "--setting:string:millScript=${setting:millScript}",
+          "--setting:string:mavenScript=${setting:mavenScript}",
+          "--setting:string:gradleScript=${setting:gradleScript}",
+          "--setting:string:scalaCliLauncher=${setting:scalaCliLauncher}",
+          "--setting:string:customProjectRoot=${setting:customProjectRoot}",
+          "--setting:string:fallbackScalaVersion=${setting:fallbackScalaVersion}",
+          "--setting:boolean:enableBestEffort=${setting:enableBestEffort}",
+          "--setting:boolean:verboseCompilation=${setting:verboseCompilation}",
+          "--setting:array:excludedPackages=${setting:excludedPackages}",
+          "--setting:object:symbolPrefixes=${setting:symbolPrefixes}",
+          "--setting:boolean:enableSemanticHighlighting=${setting:enableSemanticHighlighting}",
+          "--setting:boolean:superMethodLensesEnabled=${setting:superMethodLensesEnabled}",
+          "--setting:boolean:inlayHints.inferredTypes.enable=${setting:inlayHints.inferredTypes.enable}",
+          "--setting:boolean:inlayHints.implicitArguments.enable=${setting:inlayHints.implicitArguments.enable}",
+          "--setting:boolean:inlayHints.implicitConversions.enable=${setting:inlayHints.implicitConversions.enable}",
+          "--setting:boolean:inlayHints.typeParameters.enable=${setting:inlayHints.typeParameters.enable}",
+          "--setting:boolean:inlayHints.hintsInPatternMatch.enable=${setting:inlayHints.hintsInPatternMatch.enable}",
+          "--setting:boolean:inlayHints.byNameParameters.enable=${setting:inlayHints.byNameParameters.enable}",
+          "--setting:boolean:inlayHints.namedParameters.enable=${setting:inlayHints.namedParameters.enable}",
+          "--setting:boolean:inlayHints.hintsXRayMode.enable=${setting:inlayHints.hintsXRayMode.enable}",
+          "--setting:boolean:inlayHints.closingLabels.enable=${setting:inlayHints.closingLabels.enable}",
+          "--setting:string:scalafmtConfigPath=${setting:scalafmtConfigPath}",
+          "--setting:string:scalafixConfigPath=${setting:scalafixConfigPath}",
+          "--setting:array:scalafixRulesDependencies=${setting:scalafixRulesDependencies}",
+          "--setting:boolean:scalafixLintEnabled=${setting:scalafixLintEnabled}",
+          "--setting:boolean:enableStripMarginOnTypeFormatting=${setting:enableStripMarginOnTypeFormatting}",
+          "--setting:boolean:enableIndentOnPaste=${setting:enableIndentOnPaste}",
+          "--setting:string:javaFormat.eclipseConfigPath=${setting:javaFormat.eclipseConfigPath}",
+          "--setting:string:javaFormat.eclipseProfile=${setting:javaFormat.eclipseProfile}",
+          "--setting:number:worksheetScreenWidth=${setting:worksheetScreenWidth}",
+          "--setting:number:worksheetCancelTimeout=${setting:worksheetCancelTimeout}",
+          "--setting:string:defaultShell=${setting:defaultShell}"
+        ],
+        "auto": true,
+        "settingsSection": "metals",
+        "settings": {
+          "metals": {}
+        },
+        "versionArgs": [
+          "--version"
+        ],
+        "rootMarkers": [
+          {
+            "files": [
+              "build.sbt",
+              "build.sc",
+              "build.mill",
+              "build.mill.scala",
+              "pom.xml",
+              "build.gradle",
+              "build.gradle.kts",
+              "project.scala",
+              "MODULE.bazel",
+              "WORKSPACE"
+            ],
+            "pick": "outermost"
+          },
+          {
+            "files": [
+              ".bsp",
+              ".metals"
+            ],
+            "pick": "outermost"
+          }
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "id": "check-jdk",
+        "title": "%check.title%",
+        "command": {
+          "windows": "${plugin:dir}/.winc-bin/metals.exe",
+          "linux": "${plugin:dir}/.winc-bin/metals"
+        },
+        "args": [
+          "--check",
+          "--jdk=${setting:jdkPath}",
+          "--project-jdk=${setting:projectJdkPath}",
+          "--min-heap=${setting:minHeapMiB}",
+          "--max-heap=${setting:maxHeapMiB}",
+          "--jvm-options=${setting:extraJvmOptions}",
+          "--disable-show-message-request=${setting:disableShowMessageRequest}",
+          "--setting:string:autoImportBuilds=${setting:autoImportBuilds}",
+          "--setting:string:targetBuildTool=${setting:targetBuildTool}",
+          "--setting:boolean:defaultBspToBuildTool=${setting:defaultBspToBuildTool}",
+          "--setting:boolean:bloopSbtAlreadyInstalled=${setting:bloopSbtAlreadyInstalled}",
+          "--setting:string:bloopVersion=${setting:bloopVersion}",
+          "--setting:array:bloopJvmProperties=${setting:bloopJvmProperties}",
+          "--setting:string:sbtScript=${setting:sbtScript}",
+          "--setting:string:millScript=${setting:millScript}",
+          "--setting:string:mavenScript=${setting:mavenScript}",
+          "--setting:string:gradleScript=${setting:gradleScript}",
+          "--setting:string:scalaCliLauncher=${setting:scalaCliLauncher}",
+          "--setting:string:customProjectRoot=${setting:customProjectRoot}",
+          "--setting:string:fallbackScalaVersion=${setting:fallbackScalaVersion}",
+          "--setting:boolean:enableBestEffort=${setting:enableBestEffort}",
+          "--setting:boolean:verboseCompilation=${setting:verboseCompilation}",
+          "--setting:array:excludedPackages=${setting:excludedPackages}",
+          "--setting:object:symbolPrefixes=${setting:symbolPrefixes}",
+          "--setting:boolean:enableSemanticHighlighting=${setting:enableSemanticHighlighting}",
+          "--setting:boolean:superMethodLensesEnabled=${setting:superMethodLensesEnabled}",
+          "--setting:boolean:inlayHints.inferredTypes.enable=${setting:inlayHints.inferredTypes.enable}",
+          "--setting:boolean:inlayHints.implicitArguments.enable=${setting:inlayHints.implicitArguments.enable}",
+          "--setting:boolean:inlayHints.implicitConversions.enable=${setting:inlayHints.implicitConversions.enable}",
+          "--setting:boolean:inlayHints.typeParameters.enable=${setting:inlayHints.typeParameters.enable}",
+          "--setting:boolean:inlayHints.hintsInPatternMatch.enable=${setting:inlayHints.hintsInPatternMatch.enable}",
+          "--setting:boolean:inlayHints.byNameParameters.enable=${setting:inlayHints.byNameParameters.enable}",
+          "--setting:boolean:inlayHints.namedParameters.enable=${setting:inlayHints.namedParameters.enable}",
+          "--setting:boolean:inlayHints.hintsXRayMode.enable=${setting:inlayHints.hintsXRayMode.enable}",
+          "--setting:boolean:inlayHints.closingLabels.enable=${setting:inlayHints.closingLabels.enable}",
+          "--setting:string:scalafmtConfigPath=${setting:scalafmtConfigPath}",
+          "--setting:string:scalafixConfigPath=${setting:scalafixConfigPath}",
+          "--setting:array:scalafixRulesDependencies=${setting:scalafixRulesDependencies}",
+          "--setting:boolean:scalafixLintEnabled=${setting:scalafixLintEnabled}",
+          "--setting:boolean:enableStripMarginOnTypeFormatting=${setting:enableStripMarginOnTypeFormatting}",
+          "--setting:boolean:enableIndentOnPaste=${setting:enableIndentOnPaste}",
+          "--setting:string:javaFormat.eclipseConfigPath=${setting:javaFormat.eclipseConfigPath}",
+          "--setting:string:javaFormat.eclipseProfile=${setting:javaFormat.eclipseProfile}",
+          "--setting:number:worksheetScreenWidth=${setting:worksheetScreenWidth}",
+          "--setting:number:worksheetCancelTimeout=${setting:worksheetCancelTimeout}",
+          "--setting:string:defaultShell=${setting:defaultShell}"
+        ],
+        "shell": false,
+        "in": "terminal",
+        "save": "none"
+      }
+    ]
+  }
+}

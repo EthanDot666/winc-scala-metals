@@ -6,6 +6,12 @@ dependency JARs, and an adapted launcher accepting Winc plugin settings. JDK
 is not included. No extra GUI/browser/Node process. Windows x64 and Linux x64.
 Author: Ethan Dot.
 
+The v0.3.0 packaging work retains the offline Winc 0.4.0 x64 combined
+installer while preparing architecture-specific Registry downloads. Registry
+submission is not performed; architecture support is established only by
+actual CI verification, not just cross-compilation. See the Registry preparation
+notes below before choosing a package.
+
 ## 安装和实际操作
 
 1. 先停止 Winc 旧 Scala 语言服务器，关闭/移除旧手工命令。安装 ZIP，启用插件；
@@ -16,7 +22,7 @@ Author: Ethan Dot.
    标准安装路径默认自动使用内置 launcher。**便携版、自定义 Winc 数据目录或
    重定向 AppData/XDG**：展开 “Metals 启动器”，选自动发现的
    Bundled Metals 1.6.9（来自当前插件目录，只需一次；也可 Browse 选实际
-   ethan.scala-metals/runtime/metals.exe）。这是 Winc 0.4.0 的真实限制：
+   ethan.scala-metals/runtime/metals.exe（合并版），或 ethan.scala-metals/.winc-bin/metals.exe（Registry 布局））。这是 Winc 0.4.0 的真实限制：
    languageServers 命令只能引用 setting:key，不能引用 plugin:dir；
    Winc 发现菜单和命令却支持插件目录。详见官方 v0.4.0 插件 schema/源码。
 3. “Metals JDK 目录”留空/Auto：自动找 JAVA_HOME、PATH 中每个绝对目录，再到常见安装目录（按实际版本数字排序）
@@ -86,7 +92,7 @@ worksheet 需要 Winc 对应能力才显示。MCP Server 不自动开启。
     python3 generate_manifest.py
     (cd launcher && go test ./... && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../plugin/runtime/metals . && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../plugin/runtime/metals.exe .)
     winc plugin check plugin
-    winc plugin pack plugin -o winc-scala-metals-0.2.0.zip
+    winc plugin pack plugin -o winc-scala-metals-0.3.0.zip
     JAVA_HOME=/path/to/jdk python3 tests/lsp_smoke.py
 
 License: our code MITNC-1.0 (MIT + NO CLAUDE); third-party dependencies' original
@@ -335,3 +341,26 @@ flags 的启动探针也成功（exit0，128/768 MiB 堆与所有 ZGC/uncommit �
 
 真实 CI：[G1 自然空闲对照](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52309325069)、
 [官方选项 ZGC 对照 + 独立 JDK17 探针](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52310518228)。
+
+## Registry preparation / 市场准备（尚未提交）
+
+本插件保留 `ethan.scala-metals` ID 与全部46项设置，不切换 Winc nightly。
+标准 Winc 0.4.0 合并 ZIP 的 launcher 位于 `runtime/`；Registry 会下载
+`main.binaries` 指定的按架构 ZIP，并解压至 `.winc-bin/`。在便携版、
+自定义数据目录、或在两个安装形式之间切换时，若之前手动选过 launcher
+路径，必须重置/从本插件的发现菜单再选一次实际 Bundled Metals launcher，
+避免保留旧 `runtime/` 或 `.winc-bin/` 路径。Winc stable 的语言服务 command
+仍只支持 `${setting:launcherPath}`，不是 `${plugin:dir}`，发现菜单使用的是
+受支持的插件目录变量。
+
+本插件使用现有本机 JDK、可选本机 sbt，由 Metals/Bloop 或 sbt 进行工程
+索引/语言服务。它读取当前明确打开的 Scala 工程源、构建定义和依赖，可能
+在工程创建 `.metals`/`.bloop`/`.bsp`/`target` 辅助数据及用户构建工具缓存，
+构建导入会从 Maven/项目配置的依赖仓库下载依赖。Metals 也可能启动本机
+loopback Doctor HTTP UI。launcher 的 LSP stdio 薄桥不上传用户文件或遥测，
+不添加独立云服务、AI或浏览器运行时，不自动获得用户账号或凭据；构建工具
+执行工程中的构建脚本并遵循用户现有构建配置。安装 Registry 版本时 Winc
+从公开 GitHub Release 下载经过 size/SHA-256 固定的约130MiB 架构 runtime。
+插件仅请求 Winc 进程权限（启动 launcher、JDK 和工程构建工具必需）。
+MITNC-1.0 仅适用于自有代码；独立发布的第三方原始依赖保持原许可，
+对应源码和 notice 补充附件在同一项目 GitHub Release 提供。
