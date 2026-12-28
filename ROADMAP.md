@@ -245,3 +245,15 @@ release. The GUI remains untested until a real graphical environment is used.
 - Next independent proposal: Linux Bloop daemon lifecycle and safe user
   cleanup options, distinguishing this session's daemon from shared or
   unrelated Java processes; do not kill other workspaces.
+
+## Round 10 — Feishu announcement confirmed (Bloop lifecycle)
+- Actual upstream Metals 1.6.9 `build-disconnect` vs
+  `build-disconnect-and-shutdown` and Bloop Rifle 2.1.2 address semantics;
+  identify same-user shared daemon, not infer ownership from PID/parent.
+- Synthetic private-home actual Linux/Windows x64, same workspace reopen,
+  separate simultaneous workspace clients, real BSP compile/diagnostic and
+  hover/definition before/after normal disconnect/close. Explicit stop tested
+  only after all other created clients exit and private home verified.
+- No global or arbitrary process termination, no TCP, no automatic stop if
+  production ownership/absence of other clients cannot be proven. Document
+  possible risks, no unnecessary release.
