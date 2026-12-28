@@ -153,8 +153,11 @@ for the installation ZIP.
 Metals 1.6.9 + sbt 1.12.0 若明确选择含空格的 sbt.bat 路径，并启用
 `defaultBspToBuildTool`，实际测试发现 `bspConfig` 虽然成功，BSP relay
 却尝试执行 Metals 加上 `file://` 的脚本路径，出现 Windows CreateProcess
-error 2 和 `no build target`。这不是 JDK 发现失败。遇到此问题，建议先将
-`sbt executable` 留空（默认使用 Metals 自带的 launcher），然后在干净
-测试工程中重试；旧工程的 `.bsp/sbt.json` 可能仍保留之前的脚本参数，请先
-备份并根据项目实际情况重新生成 BSP 配置，不要随意删除用户的构建数据。
+error 2 和 `no build target`。这不是 JDK 发现失败。第二次独立 Windows 测试将 `sbt executable` 留空，`bspConfig` 仍成功，
+但 sbt 从 PATH 找回同一个含空格的脚本，生成相同参数，仍然 error 2。
+因此留空本身并不是已验证修复方案。现阶段建议保留默认 Bloop 首选（关闭
+`defaultBspToBuildTool`）；若希望继续使用原生 sbt BSP，可以在新建测试工程
+尝试指定没有空格的 sbt 安装路径并确认 PATH 无冲突，再生成 BSP 配置。
+这一尝试尚未通过 Windows 实测。旧工程的 `.bsp/sbt.json` 可能保留之前参数，
+应先备份并按项目情况处理，不要随意删除自己的构建数据。
 不建议启用 TCP 作为替代。参见 [Windows CI](tests/README.md#round-4-official-windows-ci)。

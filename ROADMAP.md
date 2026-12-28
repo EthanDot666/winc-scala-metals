@@ -78,3 +78,19 @@ commits and sbt distribution digest. Exercise a real spaced JDK and sbt.bat,
 actual stdio LSP, local named-pipe BSP, semantic requests and Windows working
 set samples. No shared/private project, no credentials, no TCP BSP, no auto
 release. The GUI remains untested until a real graphical environment is used.
+
+### Round 4 outcome — 2026-12-28
+- Three genuine manually dispatched official Windows runner jobs. First corrected
+  a test-only casing/path-equivalence assertion; later two passed native Go
+  tests/vet/build, real JDK/official sbt.bat discovery in paths with spaces,
+  native Windows Metals initialize/configuration/shutdown. No GUI test.
+- Native sbt BSP export succeeded with explicit spaced BAT (24s) and with
+  embedded launcher (15s), but both failed relay startup due to the same
+  upstream Windows `-Dsbt.script=file://...` CreateProcess error 2. Blank
+  sbtScript still found the spaced BAT in PATH. No connected build target,
+  no full semantic feature claim and no stable indexed memory. Sampled peak
+  working sets 885,524/880,824 KiB. Source file and precise logs/links in
+  tests/README.md. No TCP listener, no binary change and no duplicate release.
+- Future work: Windows direct BSP with no-space installed script and no
+  conflicting PATH entry; native stable plugin market manifest/CI packaging
+  readiness in a distinct announced round.
