@@ -1,6 +1,11 @@
 name: Bloop shared daemon lifecycle (isolated synthetic projects)
 on:
   workflow_dispatch:
+    inputs:
+      linux_only:
+        description: 'Targeted Linux retry after verified Windows result'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -8,13 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: ubuntu-24.04
-            target: linux-x64
-            sha: bb238b9bd125ba6a8e7032cf9c02e34fd128ef79f9e9fb9b1507f60412593d8e
-          - runner: windows-2025
-            target: windows-x64
-            sha: 77c3737c30de2f5b1b93918e6b21694e93c1e30c4f95f24468baec1f60eedfe2
+        include: ${{ fromJSON(inputs.linux_only && '[{"runner":"ubuntu-24.04","target":"linux-x64","sha":"bb238b9bd125ba6a8e7032cf9c02e34fd128ef79f9e9fb9b1507f60412593d8e"}]' || '[{"runner":"ubuntu-24.04","target":"linux-x64","sha":"bb238b9bd125ba6a8e7032cf9c02e34fd128ef79f9e9fb9b1507f60412593d8e"},{"runner":"windows-2025","target":"windows-x64","sha":"77c3737c30de2f5b1b93918e6b21694e93c1e30c4f95f24468baec1f60eedfe2"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:

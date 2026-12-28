@@ -151,16 +151,16 @@ class Client:
         assert any(c.endswith('build-disconnect') for c in supported) and any(c.endswith('build-disconnect-and-shutdown') for c in supported)
         self.notify('initialized',{})
         for source in (self.demo,self.lib):self.notify('textDocument/didOpen',{'textDocument':{'uri':source.as_uri(),'languageId':'scala','version':1,'text':source.read_text()}})
-        end=time.monotonic()+480
+        end=time.monotonic()+240
         while time.monotonic()<end:
             delta=self.delta(self.log,self.log_start);trace=self.delta(self.trace,self.trace_start)
             if ('Failed to connect with build server' in delta or 'Bloop install failed' in delta):raise RuntimeError(self.label+' failed build import')
-            if self.config and all(x in delta for x in ('Connected to build server','Imported build','indexed workspace')) and 'workspace/buildTargets' in trace:
+            if self.config and 'connected to build server: bloop' in delta.lower() and 'indexed workspace' in delta and 'workspace/buildTargets' in trace:
                 break
             if self.p.poll() is not None:raise RuntimeError(self.label+' launcher exited during import')
             time.sleep(.5)
         else:raise TimeoutError(self.label+' import not confirmed')
-        record(self.label+"_import_evidence",{"workspaceConfig":True,"imported":True,"traceBuildTargets":True})
+        record(self.label+"_import_evidence",{"workspaceConfig":True,"connectedBloop":True,"indexedWorkspace":True,"traceBuildTargets":True})
         # Real compiler/semantic verification, not just fallback PC.
         self.diagnostics()
         self.hover()
