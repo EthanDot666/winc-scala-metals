@@ -13,6 +13,44 @@ submission is not performed; architecture support is established only by
 actual CI verification, not just cross-compilation. See the Registry preparation
 notes below before choosing a package.
 
+## v0.3.0 release package selection
+
+- Windows / Linux x64: use the combined offline installer
+  `winc-scala-metals-0.3.0.zip`. Native Winc 0.4.0 CLI pack/check and real
+  packaged LSP/Bloop integration passed on both platforms.
+- Linux ARM64: native JDK21/Go/Winc, real Bloop integration and all six semantic
+  assertions passed. This separate architecture runtime is **not** a complete
+  plugin ZIP; to install locally before any marketplace listing, stop/disable
+  automatic LSP startup, install the combined plugin ZIP, unzip the Linux ARM64
+  runtime into a separate folder, and set launcherPath to its absolute
+  `metals` executable and jdkPath/projectJdkPath to native ARM64 JDK21.
+- Windows ARM64: **direct sbt BSP only, conditional experimental download**.
+  Its native default Bloop startup is broken by Bloop 2.1.2's x64-only transitive
+  csjniutils DLL. Do not begin automatic language-server startup before setting
+  it up. Stop/disable auto-start, install the combined plugin ZIP, and unzip
+  `winc-scala-metals-0.3.0-windows-arm64-direct-only.zip` into a separate folder.
+  In plugin settings choose its absolute `launcherPath` (metals.exe), native
+  Microsoft JDK21 ARM64 for `jdkPath` and `projectJdkPath`, a physical official
+  sbt installation in a path without spaces (e.g. `C:/tools/sbt/bin/sbt.bat`),
+  and configure `sbtScript` to that absolute batch file. Put that sbt bin
+  directory on PATH without competing sbt scripts. Set `targetBuildTool=sbt`
+  and turn `defaultBspToBuildTool` on; use a synthetic or fresh project first,
+  verify the chosen BSP server is sbt, then start LSP. Existing workspace BSP
+  metadata can affect server choice; follow the direct BSP notes below.
+  No insecure TCP workaround or modified upstream DLL is bundled.
+  Native local pipe, real project import, all six semantics, concurrent
+  runMain42 and shutdown (no tracked descendants at 11s) passed in
+  [Windows native CI](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52317894514).
+  Winc GUI interaction and arbitrary user projects are not tested.
+- Separate x64 runtime ZIPs are preserved for Registry layout or advanced
+  manual configuration. The formal market manifest pins three supported
+  default-mode architectures; Windows ARM64 remains a direct-only attachment,
+  not a default-compatible market target. The official validator requires both
+  architectures per OS, so Registry registration remains blocked and unsubmitted.
+  Winc stable does not provide a per-architecture default selection in the
+  current manifest. The optional shaded Coursier Zstd probe was unavailable on
+  all four architectures; normal project semantics succeeded in the modes above.
+
 ## 安装和实际操作
 
 1. 先停止 Winc 旧 Scala 语言服务器，关闭/移除旧手工命令。安装 ZIP，启用插件；
@@ -85,7 +123,8 @@ worksheet 需要 Winc 对应能力才显示。MCP Server 不自动开启。
   不等同于停止 Metals 后全部 JVM 清理。
 - Windows ARM64 原生 JDK21 和 Winc CLI、Metals LSP 初始化成功；默认
   Bloop 的独立传递依赖 csjniutils 0.3.3 加载 x64 DLL 时失败，不能承诺默认
-  模式可用；不自行替换原始第三方 DLL。详细状态见 MARKET-STATUS.md。
+  模式可用；direct sbt BSP 已原生通过 6/6，需手动设置才能使用，详见上面的条件安装。
+  不自行替换原始第三方 DLL。详细状态见 MARKET-STATUS.md。
 - 官方 Winc 0.4.0 Linux CLI check/pack，Windows x64 和 Linux x64 编译。
 - Go 单元测试（JVM 参数、类型化 JSON、配置合并和之前 shutdown 修复）。
 - 使用真实独立 Temurin JDK 21、官方 Metals 1.6.9 JAR 运行 LSP，

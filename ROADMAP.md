@@ -195,3 +195,29 @@ release. The GUI remains untested until a real graphical environment is used.
   actual bundled native dependencies/local IPC and real LSP/Bloop semantic suite.
 - Registry placement `.winc-bin` differs from the combined `runtime` layout;
   both preserve actual discovery and the portable/custom path fallback.
+
+
+### Round 8 final results
+- Two independent builds via pinned Go1.27.5/GitHub Actions reproduce all
+  archive bytes and validate all original 161 Maven JARs, source supplement
+  checksum/inventory, Go/third-party license notices, exact official Winc
+  Registry validator. Combined x64 preserved. No registry PR/submission.
+- Native CI first four targets #52315171255: Linux x64 and ARM64 fully pass
+  Bloop suite 6/6, while Windows x64 passes full Bloop and packaged layout.
+  Linux daemon remains after 11s, documented. Windows ARM64 default Bloop
+  explicitly fails its transitive csjniutils 0.3.3 AMD64 DLL load.
+- Final targeted Windows #52317894514 green: actual JNA Windows local IPC,
+  native JDK, real stable Winc CLI, x64 Bloop and Windows ARM64 direct sbt
+  official physical no-space script, 6/6, runMain42 exit0, shutdown 11s empty.
+  Optional shaded Coursier Zstd native failure on all platforms is recorded
+  separately; LZ4 Windows ARM64 JavaSafe fallback passed. No fake native DLL.
+- Release three default-compatible architecture assets and combined x64, plus
+  explicitly labeled conditional Windows ARM64 direct-only attachment,
+  preserving corresponding source/notice supplement. Current market validator
+  blocks Windows ARM64 absent: default-mode install requires a native guard
+  or user-facing configuration mechanism before full market readiness.
+- Next independent round proposal: safe native Windows ARM64 launcher guidance
+  and explicit configuration preflight for direct BSP; actual Windows
+  native regression and formal four-architecture validator only when user
+  cannot silently enter broken default Bloop. No marketplace submission
+  without separate approval.

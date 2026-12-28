@@ -1,4 +1,4 @@
-# Winc Registry preparation — pending native architecture confirmation
+# Winc Registry preparation — Windows ARM64 conditional direct-only
 
 **Not submitted, not listed in the marketplace.** `plugins/scala-metals/plugin.json`
 currently pins the x64 and Linux ARM64 candidates. The actual pinned official validator
@@ -55,3 +55,23 @@ not a guarantee that a daemon always exits. No actual Winc GUI testing.
 ARM64 direct alternative did not reach sbt because test Python copied the
 case-insensitive Windows environment to a plain dict then looked up SystemRoot
 instead of SYSTEMROOT. Both probes are fixed for a final targeted attempt.
+
+## Final targeted native evidence
+
+[Final Windows run 52317894514](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52317894514):
+both native Windows jobs green after the test-only prefix/race/environment
+corrections. x64 Bloop and native ARM64 **direct sbt** local named-pipe BSP
+both pass JNA local roundtrip, Windows KnownFolder, real market LSP, build
+targets and six semantic assertions, concurrent independent runMain42 exit 0,
+normal shutdown and no tracked processes at 11s. ARM64 uses Microsoft
+OpenJDK21 ARM64 and an exact official sbt 1.12.0 physical no-space script;
+Bloop remains incompatible on native Windows ARM64. No user environment or
+production library was changed.
+
+A separately named Windows ARM64 direct-only conditional runtime attachment
+has exactly the CI-tested SHA. No tracked Windows ARM64 default-mode market
+pin, since install-time architecture-specific BSP choice cannot be guaranteed
+by the current stable Winc manifest; the true official validator still rejects
+the three-architecture draft. The four-architecture candidate schema success
+is not formal registration. The README and release notes specify safe
+manual setup and known limitations. No registry fork, review or PR.
