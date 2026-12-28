@@ -154,10 +154,63 @@ Metals 1.6.9 + sbt 1.12.0 若明确选择含空格的 sbt.bat 路径，并启用
 `defaultBspToBuildTool`，实际测试发现 `bspConfig` 虽然成功，BSP relay
 却尝试执行 Metals 加上 `file://` 的脚本路径，出现 Windows CreateProcess
 error 2 和 `no build target`。这不是 JDK 发现失败。第二次独立 Windows 测试将 `sbt executable` 留空，`bspConfig` 仍成功，
-但 sbt 从 PATH 找回同一个含空格的脚本，生成相同参数，仍然 error 2。
-因此留空本身并不是已验证修复方案。现阶段建议保留默认 Bloop 首选（关闭
-`defaultBspToBuildTool`）；若希望继续使用原生 sbt BSP，可以在新建测试工程
-尝试指定没有空格的 sbt 安装路径并确认 PATH 无冲突，再生成 BSP 配置。
-这一尝试尚未通过 Windows 实测。旧工程的 `.bsp/sbt.json` 可能保留之前参数，
-应先备份并按项目情况处理，不要随意删除自己的构建数据。
+但 sbt 从 PATH 找回同一个含空格的脚本，生成相同参数，仍然 error 2；
+所以留空本身不能修复原生 BSP。第五轮在真实 Windows 上使用**物理无空格
+sbt 安装路径、无冲突的 PATH、选择该 sbt.bat 和本地 IPC**，成功验证
+原生 sbt BSP 与全部六项语义功能。旧工程的 `.bsp/sbt.json` 可能保留之前的
+脚本参数，应先备份并按项目情况重新生成，不要随意删除自己的构建数据。
 不建议启用 TCP 作为替代。参见 [Windows CI](tests/README.md#round-4-official-windows-ci)。
+
+## 第五轮：真实 Windows 完整语义验证与内存对比
+
+同一套合成工程：Scala 2.12.20、sbt 1.12.0、SpinalHDL 1.12.0、Temurin 21，
+Metals 1024 MiB 最大堆；默认 Bloop 测试的独立 JVM 参数为 768 MiB 最大堆，
+sbt 项目 .jvmopts 也是 768 MiB。两次均使用新工作目录及同版组件，独立标准
+Windows runner。**不是 Winc 图形界面实测**，而是 Windows 原生 launcher 的真实
+LSP/BSP 交互。
+
+- [默认 Bloop v2.1.2：6/6 通过](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52304890335)。
+- [原生 sbt BSP 1.12.0：6/6 通过](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52305650289)。
+  原生模式采用物理无空格 sbt 路径及隔离 PATH；运行日志确认 `local:sbt-server-…`，
+  没有启用 TCP BSP。两模式均取得 hover 方法签名、跨文件定义、SpinalHDL
+  `Component.scala` 源码定义、5 个补全候选、2 条类型内联提示及真实 Int/String
+  类型错误诊断。两个定义请求均无 fallback 日志（不强行归因 PC 或 SemanticDB）。
+- 两者均实际运行独立 `sbt runMain smoke.Main` 输出 42，正常关闭 LSP 后
+  3 秒及 11 秒快照均未发现被跟踪的 launcher 或 Java 后代。并非保证停止用户
+  机器上所有 Java。
+
+Windows 进程 WorkingSetSize 采样之和（GiB，非独占物理内存，非长时间稳态）：
+
+| 阶段 | Bloop | 原生 sbt BSP |
+|---|---:|---:|
+| 导入/索引峰值 | 1.043 | 1.564 |
+| 至首次编译完成的峰值 | 1.105 | 1.646 |
+| 首次编译完成后静置15秒 | **1.086** | **1.604** |
+| 语义请求后 | 1.221 | 1.752 |
+| 并发独立 sbt runMain 采样峰值 | 1.731 | 1.983 |
+
+此次短时间实测，Bloop 停在两个主要 JVM（Metals 624 MiB、Bloop 468 MiB），
+原生 sbt 停在三个（Metals 640 MiB、relay 195 MiB、真正的 sbt 774 MiB）。
+两模式 launcher 均约 6.4 MiB。原生 BSP 此时合计高约 0.52 GiB / 48%，
+不可据单次采样保证所有工程；但以低内存为主的推荐配置仍应是默认 Bloop。
+不要把“纯 sbt BSP”误认为只有一个 JVM。
+
+**实际安装建议：**
+1. 初次使用保持 `targetBuildTool=sbt`、`defaultBspToBuildTool=false`（默认 Bloop）、
+   `autoImportBuilds=initial`。Metals JDK 选择真实 JDK 17+（测试使用 21），
+   Bloop heap 可独立设置；本次测试使用 768 MiB，而非限制整个 Java 进程。
+2. 等 `.metals/metals.log` 出现实际服务器已连接、Imported build、indexed workspace、
+   `time: compiled workspace in ...` 后再判断 hover、completion 等是否正常。
+   初次编译 Scala compiler bridge 时，索引完成并不意味着语义编译完成。
+3. 若仍需要原生 sbt BSP，确保实际 sbt 安装路径无空格（例如
+   `D:\Tools\sbt\bin\sbt.bat`）；在终端用 `where.exe sbt.bat` 核对 PATH
+   无冲突，在插件中选择该真实脚本，启用 `defaultBspToBuildTool`，备份旧
+   BSP 配置后按工程情况重新生成。确认日志 `sbt server started at local:`，
+   不要为了绕开错误开启 TCP BSP。JDK 路径可含空格（两次实际均通过）。
+4. Metals 1.6.9 由于 Doctor HTTP wrapper 缺少 refreshSemanticTokens 转发，可能
+   记录 UnsupportedOperationException；两次完整验证仍全部通过，故没有改桥或禁用
+   文本语义能力。Doctor 自身可能在 loopback 上运行与 BSP 无关的 HTTP UI，仍是
+   Metals JVM 的一部分。Winc Windows GUI 没有在此 CI 中操作，真实按键/显示需实机验证。
+
+[完整测试证据、失败和复测记录](tests/README.md)。本轮未修改插件运行代码，
+继续使用 v0.2.0 安装包即可。

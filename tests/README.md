@@ -115,3 +115,24 @@ sbt 539,576 and launcher/conhost 20,568 KiB. At actual normal LSP shutdown plus
 3 and 11 seconds no launcher or tracked Java descendants remained. This is a
 real lifecycle observation of the managed process tree, not an assertion that
 all other Java processes on a user's computer stop.
+
+### Final paired Windows results (same code revision 26e3abb)
+
+- [Bloop v2.1.2, success](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52304890335): actual connected server trace, import/index elapsed 49.25s, initial Scala compile completed 63.06s.
+- [Direct sbt 1.12.0, success](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52305650289): actual official distribution extracted at `D:\\a\\_temp\\sbt-nospace`, no conflicting spaced BAT on per-step PATH. Relay argv was `-Dsbt.script=D:\\a\\_temp\\sbt-nospace\\sbt\\bin\\sbt.bat` without `file://`; actual log `sbt server started at local:sbt-server-0e60659049c7ab2d389d`, trace `displayName=sbt`, build/initialize and workspace/buildTargets observed. The active.json endpoint file was not found, but the local endpoint log is direct evidence. Import/index elapsed 48.11s; initial compile 56.66s.
+
+Both passed all six independent assertions **after actual first compilation and 15s settling**, preserving the same old client/launcher capabilities: hover returned `def twice(x: Int): Int`, `Library.scala` cross-file definition at line 2, SpinalHDL source `Component.scala` line 73, 5 completion candidates, 2 inferred type hints, and actual mismatch `found: Int; required: String` (two diagnostic notifications). No fallback warnings for the two definition probes; specific PC vs semanticdb source was not proven. Both concurrent `runMain smoke.Main` commands printed 42 and exited 0. Both normal shutdowns had no tracked descendants at 3s and 11s. The same upstream semantic-refresh exception was logged after compile in both but did not block any assertion. No workaround bridge change was necessary.
+
+WorkingSetSize in KiB, process-tree aggregate includes shared memory and conhost/cmd children. These are short samples on independent machines, not long-term idle or total unique RAM:
+
+| Metric | Bloop | Direct sbt |
+|---|---:|---:|
+| Import/index peak | 1,093,800 | 1,639,456 |
+| Peak through first compilation | 1,158,916 | 1,725,976 |
+| Sample 15s after actual first compilation | 1,139,176 | 1,681,440 |
+| Sample after semantic requests | 1,280,088 | 1,837,072 |
+| Concurrent independent sbt runMain sampled peak | 1,814,888 | 2,079,132 |
+
+15s process-role evidence: Bloop launcher 6,592; Metals 638,776; Bloop 479,728; conhost 14,080 KiB. Direct launcher 6,568; Metals 655,272; sbt BSP relay 199,224; sbt build JVM 792,360; cmd/conhost 28,016 KiB. Direct uses an extra active Java relay (three Java JVMs vs two with Bloop) and approximately 48% greater aggregate working set at this sample. The concurrent user task peak is 1.731 GiB Bloop and 1.983 GiB direct. The observations do not justify changing default Bloop to native BSP for lower RAM.
+
+The exact tested runtime remains v0.2.0, no changed package. CI artifacts contain the synthetic summaries/logs (retention seven days); important evidence is now recorded durably here. UI/keybindings still require actual Winc GUI validation.

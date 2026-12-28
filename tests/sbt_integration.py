@@ -208,7 +208,7 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
         # Indexing completion is NOT compilation completion. On Windows the
         # first compiler bridge may take >10s to build; do not issue PC queries
         # until the actual compile finishes, then sample after a quiet interval.
-        contents=await_log(["time: compiled workspace"],180)
+        contents=await_log(["time: compiled workspace in "],180)
         summary["initial_compile_completed_seconds"]=round(time.monotonic()-start,2)
         summary["peak_until_initial_compile"]=dict(import_peak)
         idle_until=time.monotonic()+15
@@ -226,8 +226,10 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
                     if uri:endpoints.append(uri)
                 except (OSError,ValueError):pass
             summary["sbt_endpoints"]=endpoints
-            if any(u.lower().startswith("tcp:") for u in endpoints):raise RuntimeError("unexpected TCP sbt endpoint")
-            summary["named_pipe_evidence"]="local endpoint observed" if any(u.lower().startswith("local:") or "pipe" in u.lower() for u in endpoints) else "explicit local config; endpoint file not observed"
+            local_logs=[line for line in contents.splitlines() if "sbt server started at local:" in line.lower()]
+            summary["sbt_local_server_log"]=local_logs[-3:]
+            if any(u.lower().startswith("tcp:") for u in endpoints) or "sbt server started at tcp:" in contents.lower():raise RuntimeError("unexpected TCP sbt endpoint")
+            summary["named_pipe_evidence"]="local endpoint observed" if local_logs or any(u.lower().startswith("local:") or "pipe" in u.lower() for u in endpoints) else "explicit local config; endpoint log/file not observed"
 
         # Validate server identity using the real BSP trace response, not a user
         # preference (and do not upload the raw trace containing classpath data).

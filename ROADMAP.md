@@ -103,3 +103,23 @@ release. The GUI remains untested until a real graphical environment is used.
 - If meaningful, one separately dispatched direct sbt test using the same
   pinned official distribution extracted at a genuine no-space physical path,
   with an isolated per-step PATH and no TCP. Do not alter user environment.
+
+### Round 5 final results — 2026-12-28
+- Default Windows Bloop validation complete (52304890335), direct Windows local
+  sbt BSP at physical no-space script path complete (52305650289), both same
+  commit 26e3abb. Both 6/6 semantic probes passed after waiting for actual Scala
+  initial compilation +15s. Bloop trace displayName=bloop and direct=sbt; actual
+  direct local server endpoint log, no TCP BSP. Both runMain 42/exit 0, both
+  normal shutdown 3s/11s no tracked process. Earlier partial failures documented
+  as incorrect probe cursor / insufficient initialization timing, not conflated.
+- Working set (KiB) Bloop vs native direct: import peak 1093800/1639456; through
+  first compile peak 1158916/1725976; +15s 1139176/1681440; concurrent sbt peak
+  1814888/2079132. For this isolated project Bloop had ~0.52 GiB lower sample
+  after compile, 2 main Java JVMs vs 3. No long-term memory guarantee.
+- The upstream Doctor HTTP wrapper refreshSemanticTokens exception persists
+  but did not prevent either complete pass; preserved capability set, no binary
+  modification or duplicate release. Updated installed-use guidance: default
+  Bloop, complete compile before checking semantics, explicit physical no-space
+  script and clean PATH for direct BSP, local only.
+- Next independent announced round candidate: prepare stable market registry
+  manifest and reproducible multi-platform packaging/validation.
