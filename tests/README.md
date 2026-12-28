@@ -136,3 +136,48 @@ WorkingSetSize in KiB, process-tree aggregate includes shared memory and conhost
 15s process-role evidence: Bloop launcher 6,592; Metals 638,776; Bloop 479,728; conhost 14,080 KiB. Direct launcher 6,568; Metals 655,272; sbt BSP relay 199,224; sbt build JVM 792,360; cmd/conhost 28,016 KiB. Direct uses an extra active Java relay (three Java JVMs vs two with Bloop) and approximately 48% greater aggregate working set at this sample. The concurrent user task peak is 1.731 GiB Bloop and 1.983 GiB direct. The observations do not justify changing default Bloop to native BSP for lower RAM.
 
 The exact tested runtime remains v0.2.0, no changed package. CI artifacts contain the synthetic summaries/logs (retention seven days); important evidence is now recorded durably here. UI/keybindings still require actual Winc GUI validation.
+
+## Round 6: verified JVM caps, Windows Bloop
+
+Same code revision `5005caa`, same synthetic project and Temurin 21 / sbt 1.12.0 /
+Bloop 2.1.2; official standard Windows runners with fresh workspaces. Actual
+process command flags and `jcmd VM.flags` confirmed both requested caps (not
+just config values). Both use `-Xms128m`, G1GC, and ActiveProcessorCount=4.
+
+- [Baseline](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52306986449):
+  Metals MaxHeapSize 1,073,741,824 bytes; Bloop 805,306,368 bytes.
+- [Lower](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52307709693):
+  Metals MaxHeapSize 805,306,368 bytes; Bloop 536,870,912 bytes.
+- Actual command lines also contained the expected `-Xms128m` and per-process
+  `-Xmx` flags; only heap/GC/CPU evidence was recorded, not entire commands.
+  InitialHeapSize 134,217,728 bytes for each JVM across both runs. All six
+  semantic checks passed twice, independent real sbt runMain printed 42 and
+  exited 0, no OOM, normal shutdown, no tracked descendants 3s/11s afterward.
+
+| Metric | Baseline (KiB) | Lower (KiB) |
+|---|---:|---:|
+| Import/index sampled peak | 977,072 | 899,432 |
+| Peak through initial compile | 1,105,504 | 1,208,484 |
+| Initial compile +15s | 1,169,808 | 1,152,260 |
+| After semantic interactions | 1,302,496 | 1,301,364 |
+| Concurrent runMain sampled peak | 1,774,016 | 1,801,432 |
+
+Elapsed import/index 53.08 / 55.81 seconds; first compile completed at 66.66 /
+70.66 seconds. 15s role measurements: baseline Metals 667,596 / Bloop 481,596 /
+launcher 6,556 / conhost 14,060 KiB; lower Metals 644,864 / Bloop 486,860 /
+launcher 6,572 / conhost 13,964 KiB. The two maximum heaps decreased a combined
+512 MiB; actual working-set aggregate decreased only 17.14 MiB at the +15s
+sample, 1.5%. Later samples were essentially equal or higher. Independent
+machines and one run/profile do not establish a performance difference or
+long-term idle RAM guarantee. No rational basis to continue blindly reducing
+heap caps here; production defaults are unchanged.
+
+Upstream exact `BloopRifleConfig.scala` in the 2.1.2 source JAR shows built-in
+Java opts include ZGC/uncommit, stack size and inline options, no `-Xmx`. Metals
+1.6.9 `BloopServers.bloopConfig` replaces the entire `javaOpts` list when
+`bloopJvmProperties` is nonempty; this is why the controlled profile (only
+`-Xms`, `-Xmx`, ActiveProcessorCount) actually ran G1GC. A future independent
+controlled comparison of upstream default GC/uncommit options plus explicit
+heap caps is appropriate for longer idle measurement; it is not a result of
+this round. Winc plugin already exposes these settings; no production code
+changed and no duplicate release was built.

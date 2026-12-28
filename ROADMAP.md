@@ -133,3 +133,21 @@ release. The GUI remains untested until a real graphical environment is used.
 - Keep production defaults unchanged. Six real semantic assertions, time to
   initial compile, +15s working set, concurrent runMain, normal shutdown samples.
   Allocation failures or lower-profile semantic regressions stop additional load.
+
+### Round 6 final results
+- Official Windows baseline/lower CI 52306986449 / 52307709693 both success,
+  exact JVM caps confirmed via jcmd: 1024/768 vs 768/512 MiB, initial 128 MiB,
+  G1GC/4 CPU, same versions and synthetic source. 6/6 each, runMain 42 exit 0,
+  no tracked processes after shutdown3/11s. No OOM.
+- Import/index peaks 977072/899432 KiB, first compile peaks 1105504/1208484 KiB,
+  compile+15s 1169808/1152260 KiB, semantic post 1302496/1301364 KiB, concurrent
+  user-run peaks 1774016/1801432 KiB. A 512 MiB combined heap cap reduction
+  brought only 17.14 MiB (~1.5%) less at +15s; no reason to shrink further
+  from the short two-machine sample. Production defaults unchanged.
+- Exact Bloop 2.1.2 Java defaults include ZGC with uncommit options, and a
+  nonempty Metals `bloopJvmProperties` replaces rather than appends all defaults.
+  Existing v0.2.0 settings cover both JVMs. No launcher/manifest change or
+  redundant release; accurate instructions and measured evidence in README.
+- Next separately announced goal: compare G1 with upstream Bloop ZGC options
+  (explicit equal heap caps), idle 30/60/120s, real actual VM flags/GC,
+  reactivation semantic requests and shutdown. Avoid changing defaults.

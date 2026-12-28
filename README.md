@@ -214,3 +214,60 @@ Windows 进程 WorkingSetSize 采样之和（GiB，非独占物理内存，非�
 
 [完整测试证据、失败和复测记录](tests/README.md)。本轮未修改插件运行代码，
 继续使用 v0.2.0 安装包即可。
+
+## 第六轮：低内存堆配置实测（Windows，Bloop）
+
+使用相同的合成 Scala 2.12.20/sbt 1.12.0/SpinalHDL 1.12.0 工程，独立
+Windows runner、Temurin 21、Bloop 2.1.2。实际用 `jcmd PID VM.flags` 核实
+两个 JVM 的 `InitialHeapSize`、`MaxHeapSize`、G1GC 与 4 CPU 配置；不是只看
+传入设置。两次的语义功能 6/6、独立 `runMain` 输出 42、正常退出及停止后
+3/11 秒跟踪进程均为空，无 OOM。
+
+| 实测项目 | Metals 1024 / Bloop 768 MiB | Metals 768 / Bloop 512 MiB |
+|---|---:|---:|
+| 导入/索引耗时 | 53.08 s | 55.81 s |
+| 至首次编译完成 | 66.66 s | 70.66 s |
+| 导入/索引工作集采样峰值 | 954.17 MiB | 878.35 MiB |
+| 至首次编译的采样峰值 | 1079.59 MiB | 1180.16 MiB |
+| 首次编译后静置15秒 | 1142.39 MiB | 1125.25 MiB |
+| 语义请求后 | 1271.97 MiB | 1270.86 MiB |
+| 并发独立 sbt runMain 采样峰值 | 1732.44 MiB | 1759.21 MiB |
+
+**结论：** 两个最大堆合计降低 512 MiB，实际编译后工作集仅约少 17 MiB
+（1.5%），首次编译及并发操作样本的峰值反而更高。小工程可以使用该低档
+作为堆上限试验，但不能把它当成节省 512 MiB RAM 的方法；不建议继续盲目
+压缩。测试是短时间、不同同规格 runner 各一次，不是长期空闲或大型工程保证。
+生产默认配置不变，也无需重新安装插件。
+
+### 如何设置（现有 v0.2.0 已支持，无需新版本）
+
+- Winc → Scala Metals 原生设置：`JVM · 初始堆大小（MiB）` = `128`；
+  `JVM · 最大堆大小（MiB）` = `768`（或保持默认 `1024`）。
+- `构建 · Bloop JVM 参数`：精确复现低档验证可输入 JSON 字符串数组：
+
+  ```json
+  ["-Xms128m", "-Xmx512m", "-XX:ActiveProcessorCount=4"]
+  ```
+
+  基线用 `-Xmx768m`，其他一致。ActiveProcessorCount=4 是本次受控测试的
+  CPU 配置，真实多核工作站不一定需要这个限制。不要把这些参数放进 Metals
+  的额外 JVM 参数，也不会自动限制独立执行的 `sbt` JVM。
+- **重要：非空 bloopJvmProperties 替换整个 Bloop 默认选项列表，而不是追加。**
+  Bloop Rifle 2.1.2 的未经覆盖默认选项含 `-Xss4m`、`-XX:MaxInlineLevel=20`、
+  `-XX:+UseZGC`、`-XX:ZUncommitDelay=30`、`-XX:ZCollectionInterval=5`、
+  `-XX:+IgnoreUnrecognizedVMOptions`、`-Dbloop.ignore-sig-int=true`，无明确
+  `-Xmx`；`BLOOP_JAVA_OPTS` / `bloop.java-opts` 也可影响默认项。此前测试
+  的自定义列表未保留这些选项，因此实际采用 G1GC。这里不能推断 ZGC 的
+  长空闲回收效果；未改变原默认选项。
+- 保存后使用 Winc Restart Language Server，并检查旧 Bloop daemon 已退出。
+  若多个编辑器共用服务器，Metals 可能复用已经运行的 Bloop，旧的 heap 不能
+  热改。不要直接杀死所有 Java 进程。通过实际选中的 JDK 的 `jcmd.exe -l`
+  查明 PID，再对对应进程运行 `jcmd.exe 1234 VM.flags`（将 `1234` 换成实际 PID），
+  核对 `InitialHeapSize`/`MaxHeapSize`；若仍是旧值，先正常停止相关语言服务。
+  注意 `MaxHeapSize` 单位 bytes，它不等于进程总 Working Set。
+
+真实结果：[1024/768 baseline](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52306986449)、
+[768/512 lower](https://github.com/EthanDot666/winc-scala-metals/actions/runs/52307709693)。
+上游依据：[Metals 1.6.9 UserConfiguration](https://github.com/scalameta/metals/blob/v1.6.9/metals/src/main/scala/scala/meta/internal/metals/UserConfiguration.scala#L804-L811)、
+[BloopServers 实际 Java options 替换](https://github.com/scalameta/metals/blob/v1.6.9/metals/src/main/scala/scala/meta/internal/metals/BloopServers.scala#L368-L377)、
+[Bloop Rifle 2.1.2 原始源码](https://repo.maven.apache.org/maven2/ch/epfl/scala/bloop-rifle_2.13/2.1.2/bloop-rifle_2.13-2.1.2-sources.jar)（`bloop/rifle/BloopRifleConfig.scala`）。
