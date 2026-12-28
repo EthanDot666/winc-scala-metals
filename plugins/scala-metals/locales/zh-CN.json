@@ -18,7 +18,7 @@
   "targetBuildTool.title": "构建 · 首选构建工具",
   "targetBuildTool.description": "默认 sbt（适合 SpinalHDL）；auto 表示自动识别。",
   "defaultBspToBuildTool.title": "构建 · 优先原生 BSP",
-  "defaultBspToBuildTool.description": "可用时优先所选构建工具的原生 BSP（例如 sbt），不默认走 Bloop。",
+  "defaultBspToBuildTool.description": "可用时优先所选构建工具的原生 BSP（例如 sbt），不默认走 Bloop。Windows ARM64 必须启用，选择 sbt、本地 BSP 和无空格 sbt.bat。",
   "bloopSbtAlreadyInstalled.title": "构建 · 已安装 sbt-bloop",
   "bloopSbtAlreadyInstalled.description": "仅在工程本身已配置 sbt-bloop 时开启。",
   "bloopVersion.title": "构建 · Bloop 版本",
@@ -92,6 +92,6 @@
   "defaultShell.title": "高级 · 默认 shell",
   "defaultShell.description": "可选 Metals shell 路径。",
   "plugin.name": "Scala Metals",
-  "plugin.description": "内置 Metals 1.6.9 独立启动器和依赖的 Scala 语言服务器插件（不含 JDK）。",
-  "check.title": "Scala Metals：验证 JDK 与 JVM 配置"
+  "plugin.description": "内置 Metals 1.6.9 独立启动器和依赖的 Scala 语言服务器插件（不含 JDK）。Windows ARM64 需要手动设置 direct sbt BSP（不支持 Bloop）。",
+  "check.title": "Scala Metals：验证 JDK、JVM 与 ARM64 启动条件"
 }

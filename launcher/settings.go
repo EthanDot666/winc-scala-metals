@@ -8,6 +8,7 @@ import (
 
 type configTracker struct {
 	defaults map[string]any
+	guard    func(map[string]any) error
 	mu       sync.Mutex
 	pending  map[string][]string
 }
@@ -65,15 +66,19 @@ func merge(base, over map[string]any) map[string]any {
 	return out
 }
 func (c *configTracker) response(body []byte) []byte {
+	out, _ := c.responseChecked(body)
+	return out
+}
+func (c *configTracker) responseChecked(body []byte) ([]byte, error) {
 	c.mu.Lock()
 	pending := len(c.pending) > 0
 	c.mu.Unlock()
 	if !pending {
-		return body
+		return body, nil
 	}
 	var m map[string]json.RawMessage
 	if json.Unmarshal(body, &m) != nil || len(m["method"]) != 0 {
-		return body
+		return body, nil
 	}
 	id := string(m["id"])
 	c.mu.Lock()
@@ -82,30 +87,52 @@ func (c *configTracker) response(body []byte) []byte {
 		delete(c.pending, id)
 	}
 	c.mu.Unlock()
-	if !ok || len(m["error"]) > 0 {
-		return body
+	if !ok {
+		return body, nil
+	}
+	if len(m["error"]) > 0 {
+		if c.guard != nil {
+			return nil, armError("Winc did not provide the required Metals workspace configuration")
+		}
+		return body, nil
 	}
 	var result []any
 	if json.Unmarshal(m["result"], &result) != nil || len(result) != len(sections) {
-		return body
+		if c.guard != nil {
+			return nil, armError("Invalid Metals workspace configuration response")
+		}
+		return body, nil
 	}
 	for i, section := range sections {
 		obj, _ := result[i].(map[string]any)
 		switch section {
 		case "metals":
-			result[i] = merge(c.defaults, obj)
+			merged := merge(c.defaults, obj)
+			if c.guard != nil {
+				if err := c.guard(merged); err != nil {
+					return nil, err
+				}
+			}
+			result[i] = merged
 		case "":
-			result[i] = merge(map[string]any{"metals": c.defaults}, obj)
+			merged := merge(map[string]any{"metals": c.defaults}, obj)
+			if c.guard != nil {
+				section, _ := merged["metals"].(map[string]any)
+				if err := c.guard(section); err != nil {
+					return nil, err
+				}
+			}
+			result[i] = merged
 		}
 	}
 	raw, e := json.Marshal(result)
 	if e != nil {
-		return body
+		return body, nil
 	}
 	m["result"] = raw
 	out, e := json.Marshal(m)
 	if e != nil {
-		return body
+		return body, nil
 	}
-	return out
+	return out, nil
 }

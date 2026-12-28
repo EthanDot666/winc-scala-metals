@@ -221,3 +221,14 @@ release. The GUI remains untested until a real graphical environment is used.
   native regression and formal four-architecture validator only when user
   cannot silently enter broken default Bloop. No marketplace submission
   without separate approval.
+
+
+## Round 9 — Feishu announcement confirmed (Windows ARM64 preflight)
+- Native ARM64 only: fail-closed direct sbt startup and actual PE architecture
+  checks, local physical no-space sbt.bat and PATH conflict checks, no-global
+  edits, no TCP opening and no silent user-setting changes. Validate effective
+  workspace configuration; visible plugin/README guidance.
+- Native positive/8 negative preflight, live conflicting LSP configuration
+  rejection, true ARM64 direct sbt semantic suite and x64/Linux regressions.
+  Combined x64 and original source supplement retained; market four-target
+  pin only on verified native result, no PR.

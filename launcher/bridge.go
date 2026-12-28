@@ -128,6 +128,10 @@ func readFrame(r *bufio.Reader) ([]byte, []byte, error) {
 }
 
 func relay(r io.Reader, w io.Writer, transform func([]byte) []byte) error {
+	return relayChecked(r, w, func(body []byte) ([]byte, error) { return transform(body), nil })
+}
+
+func relayChecked(r io.Reader, w io.Writer, transform func([]byte) ([]byte, error)) error {
 	br := bufio.NewReaderSize(r, maxHeaderSize)
 	for {
 		header, body, err := readFrame(br)
@@ -137,7 +141,10 @@ func relay(r io.Reader, w io.Writer, transform func([]byte) []byte) error {
 		if err != nil {
 			return err
 		}
-		fixed := transform(body)
+		fixed, err := transform(body)
+		if err != nil {
+			return err
+		}
 		if !bytes.Equal(fixed, body) {
 			// Retain every header except Content-Length, which must be recomputed.
 			var updated bytes.Buffer
@@ -184,9 +191,25 @@ func newBridge(cmd *exec.Cmd) (*bridge, error) {
 }
 
 func (b *bridge) wait(cmd *exec.Cmd) error {
+	guardErrors := make(chan error, 1)
 	go func() {
 		defer b.input.Close()
-		if err := relay(os.Stdin, b.input, func(body []byte) []byte { b.tracker.request(body); return b.settings.response(body) }); err != nil && !errors.Is(err, os.ErrClosed) {
+		if err := relayChecked(os.Stdin, b.input, func(body []byte) ([]byte, error) {
+			b.tracker.request(body)
+			var out []byte
+			var err error
+			if b.settings.guard != nil {
+				err = armHostCapabilities(body)
+			}
+			if err == nil {
+				out, err = b.settings.responseChecked(body)
+			}
+			if err != nil {
+				guardErrors <- err
+				_ = cmd.Process.Kill()
+			}
+			return out, err
+		}); err != nil && !errors.Is(err, os.ErrClosed) {
 			fmt.Fprintln(os.Stderr, "[metals launcher] LSP input:", err)
 		}
 	}()
@@ -194,7 +217,18 @@ func (b *bridge) wait(cmd *exec.Cmd) error {
 	if err != nil {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
-		return fmt.Errorf("LSP output: %w", err)
+		select {
+		case guardErr := <-guardErrors:
+			return guardErr
+		default:
+			return fmt.Errorf("LSP output: %w", err)
+		}
 	}
-	return cmd.Wait()
+	waitErr := cmd.Wait()
+	select {
+	case guardErr := <-guardErrors:
+		return guardErr
+	default:
+		return waitErr
+	}
 }

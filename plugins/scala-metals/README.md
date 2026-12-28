@@ -13,7 +13,30 @@ submission is not performed; architecture support is established only by
 actual CI verification, not just cross-compilation. See the Registry preparation
 notes below before choosing a package.
 
-## v0.3.0 release package selection
+## v0.4.0 — Windows ARM64 preflight and configuration guidance
+
+Windows ARM64's **native Bloop 2.1.2 cannot run** with its current x64-only
+dependency. The native launcher now stops before launching Metals if the
+settings do not explicitly select direct sbt BSP. It checks actual PE machine
+architecture of java.exe/javac.exe without running a wrong-architecture JDK,
+validates an absolute physical local no-space `sbt.bat` and checks for competing
+sbt scripts on PATH. Default JDK discovery filters non-native JDKs on ARM64.
+The actionable error is on stderr (Winc language-server log); settings are
+never overwritten. Conflicting effective `workspace/configuration` or Java
+system-property overrides are rejected rather than silently falling back.
+The client must advertise workspace/configuration. x64/Linux launch behavior
+is unchanged; ordinary JDK discovery and LSP features remain independent.
+
+**Scope:** preflight validates user-selected local files/configuration;
+it cannot guarantee arbitrary existing `.bsp` metadata or custom build.sbt
+behavior. Use a fresh/synthetic project first and check the actual connected
+server is sbt/local. Never configure TCP as a workaround. When using a
+separately unpacked ARM64 runtime with the combined installer, call its
+actual native executable with `--check` (the combined command itself is
+x64). Market runtime layout still differs from combined; no official PR.
+See native CI and MARKET-STATUS.md for the actual acceptance status.
+
+## v0.3.0 release package selection (historical)
 
 - Windows / Linux x64: use the combined offline installer
   `winc-scala-metals-0.3.0.zip`. Native Winc 0.4.0 CLI pack/check and real

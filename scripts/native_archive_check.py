@@ -61,14 +61,62 @@ with tempfile.TemporaryDirectory(prefix='metals market test ') as td:
     discovered=subprocess.check_output([str(launcher),'--launcher-path'],text=True,encoding='utf-8',errors='replace').strip().split('\t')[0]
     assert os.path.samefile(discovered,launcher),(discovered,launcher)
     subprocess.run([str(launcher),'--winc-main'],check=True,timeout=30)
-    subprocess.run([str(launcher),'--check','--jdk='+str(jdk)],check=True,timeout=60)
+    env=dict(os.environ,METALS_TEST_LAUNCHER=str(launcher))
+    direct_args=[]
+    arm_support=None
+    if TARGET=='windows-arm64':
+        arm_support=tempfile.TemporaryDirectory(prefix='arm-sbt-',dir=os.environ['RUNNER_TEMP'])
+        arm_root=pathlib.Path(arm_support.name)
+        # The default Bloop 2.1.2 process on native Windows ARM64 loads a
+        # transitive x64 csjniutils DLL. Check direct, local named-pipe BSP.
+        sbtzip=arm_root/'sbt.zip'
+        with urllib.request.urlopen('https://github.com/sbt/sbt/releases/download/v1.12.0/sbt-1.12.0.zip',timeout=180) as fr, sbtzip.open('wb') as fw:shutil.copyfileobj(fr,fw)
+        assert hashlib.sha256(sbtzip.read_bytes()).hexdigest()=='215b1dd4155a96cd839ab6dd7f42b781aa7606943cc2509ba0f44f7983dc5a92'
+        sbtdest=arm_root/'sbt-nospace';extract(sbtzip,sbtdest)
+        sbtscript=(sbtdest/'sbt/bin/sbt.bat').resolve()
+        assert sbtscript.is_file() and not re.search(r'\s|%',str(sbtscript))
+        sysroot=pathlib.Path(env['SYSTEMROOT'])
+        env['PATH']=os.pathsep.join(map(str,[sbtscript.parent,jdk/'bin',sysroot/'System32',sysroot,sysroot/'System32/WindowsPowerShell/v1.0']))
+        for key in ('SBT_HOME','SBT_OPTS','JAVA_OPTS','JDK_JAVA_OPTIONS','JAVA_TOOL_OPTIONS'):env.pop(key,None)
+        found=subprocess.check_output([str(sysroot/'System32/where.exe'),'sbt.bat'],env=env,text=True).splitlines()
+        assert [pathlib.Path(f).resolve() for f in found]==[sbtscript]
+        env['METALS_TEST_SBT_SCRIPT']=str(sbtscript)
+        direct_args=['--setting:string:targetBuildTool=sbt','--setting:boolean:defaultBspToBuildTool=true','--setting:string:sbtScript='+str(sbtscript)]
+        def reject(label,args,case_env=env):
+            # No Java started, no stdout LSP frame and actionable stderr.
+            r=subprocess.run([str(launcher),'--jdk='+str(jdk)]+args,capture_output=True,text=True,encoding='utf-8',errors='replace',env=case_env,timeout=10)
+            assert r.returncode==1 and not r.stdout and 'Windows ARM64 requires direct sbt BSP' in r.stderr,(label,r.returncode,r.stderr)
+            print(label, 'rejected before JVM',flush=True)
+        reject('default Bloop',[])
+        reject('direct without script',direct_args[:-1])
+        reject('direct with relative script',direct_args[:-1]+['--setting:string:sbtScript=sbt.bat'])
+        spaced=arm_root/'spaced path';spaced.mkdir();shutil.copyfile(sbtscript,spaced/'sbt.bat')
+        reject('direct spaced script',direct_args[:-1]+['--setting:string:sbtScript='+str(spaced/'sbt.bat')])
+        reject('direct missing PATH',direct_args,dict(env,PATH=str(jdk/'bin')))
+        conflict=arm_root/'other-sbt';conflict.mkdir();shutil.copyfile(sbtscript,conflict/'sbt.bat')
+        reject('direct conflicting PATH',direct_args,dict(env,PATH=str(conflict)+os.pathsep+env['PATH']))
+        reject('direct conflicting system property',direct_args,dict(env,JDK_JAVA_OPTIONS='-Dmetals.default-bsp-to-build-tool=false'))
+        # Synthetic wrong-architecture PE metadata: no altered JAVA executable is
+        # ever run. Actual native JDK is independently probed and used below.
+        fake=arm_root/'wrong-arch-jdk';(fake/'bin').mkdir(parents=True)
+        shutil.copyfile(jdk/'release',fake/'release')
+        for n in ('java.exe','javac.exe'):
+            data=bytearray((jdk/'bin'/n).read_bytes());offset=int.from_bytes(data[60:64],'little')
+            assert data[offset:offset+4]==b'PE\0\0'
+            data[offset+4:offset+6]=b'\x64\x86';(fake/'bin'/n).write_bytes(data)
+        reject('direct wrong project JDK',direct_args+['--project-jdk='+str(fake)])
+        mark('arm64_negative_preflight','8/8 pass')
+    subprocess.run([str(launcher),'--check','--jdk='+str(jdk)]+direct_args,env=env,check=True,timeout=60)
     mark('discovery_and_jdk_check','pass')
     deps=subprocess.run([str(java),'-cp',str(runtime/'metals-server.jar'),str(ROOT/'tests/NativeDependenciesProbe.java')],capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=90)
     probe_log=deps.stdout+deps.stderr;(evidence/'native-dependency-probe.log').write_text(probe_log,encoding='utf-8');print(probe_log,flush=True)
     mark('native_dependency_probe',{'exit':deps.returncode,'optional_coursier_zstd_unavailable':'OPTIONAL_COURSIER_ZSTD_UNAVAILABLE' in probe_log})
     # The script probes real optional libraries as well as required paths;
     # continue the actual LSP/project independently to expose their outcome.
-    env=dict(os.environ,METALS_TEST_LAUNCHER=str(launcher));subprocess.run([sys.executable,str(ROOT/'tests/lsp_smoke.py')],env=env,check=True,timeout=150)
+    subprocess.run([sys.executable,str(ROOT/'tests/lsp_smoke.py')],env=env,check=True,timeout=150)
+    if TARGET=='windows-arm64':
+        subprocess.run([sys.executable,str(ROOT/'tests/lsp_smoke.py')],env=dict(env,METALS_EXPECT_CONFIG_REJECT='1'),check=True,timeout=150)
+        mark('arm64_live_lsp_override_rejection','pass')
     mark('real_market_lsp_smoke','pass')
     # Combined installer remains an x64 artifact (no market download needed).
     if arch=='amd64':
@@ -87,21 +135,7 @@ with tempfile.TemporaryDirectory(prefix='metals market test ') as td:
         sbt_root=pathlib.Path(sbt_dir)
         mode='sbt' if TARGET=='windows-arm64' else 'bloop'
         extra=[]
-        if mode=='sbt':
-            # The default Bloop 2.1.2 process on native Windows ARM64 loads a
-            # transitive x64 csjniutils DLL. Check direct, local named-pipe BSP.
-            sbtzip=sbt_root/'sbt.zip'
-            with urllib.request.urlopen('https://github.com/sbt/sbt/releases/download/v1.12.0/sbt-1.12.0.zip',timeout=180) as fr, sbtzip.open('wb') as fw:shutil.copyfileobj(fr,fw)
-            assert hashlib.sha256(sbtzip.read_bytes()).hexdigest()=='215b1dd4155a96cd839ab6dd7f42b781aa7606943cc2509ba0f44f7983dc5a92'
-            sbtdest=sbt_root/'sbt-nospace';extract(sbtzip,sbtdest)
-            sbtscript=(sbtdest/'sbt/bin/sbt.bat').resolve()
-            assert sbtscript.is_file() and not re.search(r'\s|%',str(sbtscript))
-            sysroot=pathlib.Path(env['SYSTEMROOT'])
-            env['PATH']=os.pathsep.join(map(str,[sbtscript.parent,jdk/'bin',sysroot/'System32',sysroot,sysroot/'System32/WindowsPowerShell/v1.0']))
-            for key in ('SBT_HOME','SBT_OPTS','JAVA_OPTS','JDK_JAVA_OPTIONS','JAVA_TOOL_OPTIONS'):env.pop(key,None)
-            found=subprocess.check_output([str(sysroot/'System32/where.exe'),'sbt.bat'],env=env,text=True).splitlines()
-            assert [pathlib.Path(f).resolve() for f in found]==[sbtscript]
-            extra=['--sbt-script',str(sbtscript)]
+        if mode=='sbt':extra=['--sbt-script',str(sbtscript)]
         proc=subprocess.run([sys.executable,str(ROOT/'tests/sbt_integration.py'),'--mode',mode,'--work',str(sbt_root/'work'),'--cache',str(sbt_root/'cache'),'--timeout','720']+extra,env=env,timeout=1200)
         # Preserve the narrow synthetic evidence even when a native upstream
         # library fails. Do not upload environment dumps or complete LSP traces.
@@ -111,4 +145,5 @@ with tempfile.TemporaryDirectory(prefix='metals market test ') as td:
         mark('real_synthetic_'+mode+'_integration',{'exit':proc.returncode})
         if proc.returncode:raise SystemExit(proc.returncode)
     if deps.returncode:raise SystemExit(deps.returncode)
+    if arm_support:arm_support.cleanup()
 print(TARGET,'official Winc stable CLI, native dependency/launcher, real Metals LSP and project BSP passed',flush=True)

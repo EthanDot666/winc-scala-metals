@@ -5,6 +5,7 @@ import json, os, pathlib, queue, subprocess, sys, tempfile, threading, time
 root=pathlib.Path(__file__).resolve().parent.parent
 launcher=pathlib.Path(os.environ.get("METALS_TEST_LAUNCHER",str(root/"plugin/runtime"/("metals.exe" if os.name=="nt" else "metals")))).resolve()
 jdk=os.environ["JAVA_HOME"]
+reject_override=os.environ.get("METALS_EXPECT_CONFIG_REJECT")=="1"
 with tempfile.TemporaryDirectory(prefix="metals-smoke-") as path:
     folder=pathlib.Path(path); source=folder/"Demo.scala"
     source.write_text("object Demo { def twice(x: Int): Int = x * 2 }\n")
@@ -14,6 +15,7 @@ with tempfile.TemporaryDirectory(prefix="metals-smoke-") as path:
     args=[str(launcher),"--jdk="+jdk,"--max-heap=768","--setting:string:autoImportBuilds=off",
           "--setting:boolean:defaultBspToBuildTool=true","--setting:string:targetBuildTool=sbt",
           "--setting:boolean:inlayHints.inferredTypes.enable=true","--setting:number:worksheetScreenWidth=100"]
+    if os.environ.get("METALS_TEST_SBT_SCRIPT"):args.append("--setting:string:sbtScript="+os.environ["METALS_TEST_SBT_SCRIPT"])
     received=queue.Queue()
     with errorlog.open("wb") as stderr:
         p=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=stderr,cwd=folder)
@@ -50,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix="metals-smoke-") as path:
                         seen_config=True
                         # Explicit host overrides must survive bridge; test sets default
                         # autoImport off so startup never silently triggers build import.
-                        result=[{"autoImportBuilds":"off"} if x.get("section")=="metals" else None for x in r["params"]["items"]]
+                        result=[({"autoImportBuilds":"off","defaultBspToBuildTool":False} if reject_override else {"autoImportBuilds":"off"}) if x.get("section")=="metals" else None for x in r["params"]["items"]]
                     elif r["method"]=="workspace/workspaceFolders":result=[{"uri":folder.as_uri(),"name":"smoke"}]
                     elif r["method"]=="workspace/applyEdit":result={"applied":False}
                     else:result=None
@@ -73,10 +75,15 @@ with tempfile.TemporaryDirectory(prefix="metals-smoke-") as path:
             next_response(None)
             assert seen_config
             print("workspace/configuration request observed; Winc response relayed",flush=True)
-            req(9,"shutdown");r=next_response(9);assert "error" not in r and r.get("result") is None,r
-            send({"jsonrpc":"2.0","method":"exit"});p.stdin.close()
-            assert p.wait(timeout=30)==0
-            print("shutdown/exit: null, clean exit",flush=True)
+            if reject_override:
+                assert p.wait(timeout=30)==1
+                assert "Default Bloop is not supported" in errorlog.read_text(errors="replace")
+                print("Conflicting host workspace configuration rejected without rewriting",flush=True)
+            else:
+                req(9,"shutdown");r=next_response(9);assert "error" not in r and r.get("result") is None,r
+                send({"jsonrpc":"2.0","method":"exit"});p.stdin.close()
+                assert p.wait(timeout=30)==0
+                print("shutdown/exit: null, clean exit",flush=True)
         finally:
             if p.poll() is None:p.kill();p.wait()
             print(errorlog.read_text(errors="replace")[-1200:],file=sys.stderr)

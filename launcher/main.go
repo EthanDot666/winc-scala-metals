@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-const version = "Scala Metals for Winc 0.3.0 / Metals 1.6.9"
+const version = "Scala Metals for Winc 0.4.0 / Metals 1.6.9"
 
 type options struct {
 	jdk, projectJDK string
@@ -181,11 +181,18 @@ func run() error {
 	}
 	j, e := chooseJDK(o.jdk)
 	if e != nil {
+		if arm64Windows() {
+			return armError("Unable to select Metals JDK: " + e.Error())
+		}
 		return e
 	}
+	pj := j
 	if o.projectJDK != "" {
-		pj, e := jdkFromMin(o.projectJDK, 8)
+		pj, e = jdkFromMin(o.projectJDK, 8)
 		if e != nil {
+			if arm64Windows() {
+				return armError("Unable to select project JDK: " + e.Error())
+			}
 			return fmt.Errorf("project JDK: %w", e)
 		}
 		o.settings["javaHome"] = pj.Home
@@ -195,9 +202,16 @@ func run() error {
 	if path, ok := o.settings["sbtScript"].(string); ok {
 		validated, err := validateSbt(path)
 		if err != nil {
+			if arm64Windows() {
+				return armError("Invalid sbt path: " + err.Error())
+			}
 			return err
 		}
 		o.settings["sbtScript"] = validated
+	}
+	guard, e := armPreflight(&o, j, pj)
+	if e != nil {
+		return e
 	}
 	jar := filepath.Join(dir, "metals-server.jar")
 	if !existing(jar) {
@@ -210,6 +224,9 @@ func run() error {
 			fmt.Fprintln(os.Stderr, "sbt executable:", p)
 		} else {
 			fmt.Fprintln(os.Stderr, "sbt executable: Metals default (select a detected local script in plugin settings if needed)")
+		}
+		if guard != nil {
+			fmt.Fprintln(os.Stderr, "Windows ARM64 direct sbt BSP preflight passed; verify local workspace BSP metadata.")
 		}
 		fmt.Fprintf(os.Stderr, "Build tool: %v; native BSP preferred: %v\n", o.settings["targetBuildTool"], o.settings["defaultBspToBuildTool"])
 		cmd := exec.Command(j.Java, "-version")
@@ -231,6 +248,7 @@ func run() error {
 		return e
 	}
 	b.settings.defaults = o.settings
+	b.settings.guard = guard
 	return runChild(cmd, b)
 }
 func main() {

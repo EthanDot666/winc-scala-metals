@@ -14,8 +14,21 @@ func mockJDK(t *testing.T, home, version string) {
 		t.Fatal(e)
 	}
 	j, c := javaNames()
+	var fixture []byte
+	// Metadata-only discovery fixture, never executed. On native ARM64 use
+	// the Go test executable PE as an architecture-valid header.
+	if arm64Windows() {
+		exe, e := os.Executable()
+		if e != nil {
+			t.Fatal(e)
+		}
+		fixture, e = os.ReadFile(exe)
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
 	for _, n := range []string{j, c} {
-		if e := os.WriteFile(filepath.Join(home, "bin", n), nil, 0755); e != nil {
+		if e := os.WriteFile(filepath.Join(home, "bin", n), fixture, 0755); e != nil {
 			t.Fatal(e)
 		}
 	}

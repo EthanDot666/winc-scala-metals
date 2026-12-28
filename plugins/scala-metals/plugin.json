@@ -5,7 +5,7 @@
   "id": "ethan.scala-metals",
   "name": "%plugin.name%",
   "description": "%plugin.description%",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "winc": ">=0.4.0,<0.5.0",
   "license": "LicenseRef-MITNC-1.0",
   "categories": [
@@ -35,19 +35,19 @@
     ],
     "binaries": {
       "linux-x64": {
-        "url": "https://github.com/EthanDot666/winc-scala-metals/releases/download/v0.3.0/winc-scala-metals-0.3.0-linux-x64.zip",
-        "size": 134560579,
-        "sha256": "f7f58bec73f0de84e70570cbd1390a724800640066dd7c1ff709c7eb375b5f52"
+        "url": "https://github.com/EthanDot666/winc-scala-metals/releases/download/v0.4.0/winc-scala-metals-0.4.0-linux-x64.zip",
+        "size": 134601539,
+        "sha256": "bb238b9bd125ba6a8e7032cf9c02e34fd128ef79f9e9fb9b1507f60412593d8e"
       },
       "windows-x64": {
-        "url": "https://github.com/EthanDot666/winc-scala-metals/releases/download/v0.3.0/winc-scala-metals-0.3.0-windows-x64.zip",
-        "size": 134681295,
-        "sha256": "91bd0bc1bfb0068eb4d5e66e592cd620f7f0c680ef4db830f1002bd8f952d2cb"
+        "url": "https://github.com/EthanDot666/winc-scala-metals/releases/download/v0.4.0/winc-scala-metals-0.4.0-windows-x64.zip",
+        "size": 134721743,
+        "sha256": "77c3737c30de2f5b1b93918e6b21694e93c1e30c4f95f24468baec1f60eedfe2"
       },
       "linux-arm64": {
-        "url": "https://github.com/EthanDot666/winc-scala-metals/releases/download/v0.3.0/winc-scala-metals-0.3.0-linux-arm64.zip",
+        "url": "https://github.com/EthanDot666/winc-scala-metals/releases/download/v0.4.0/winc-scala-metals-0.4.0-linux-arm64.zip",
         "size": 134527811,
-        "sha256": "399478590acb336d25847427bf688745dfcd3300d3afcc394e38d4a78889cfaa"
+        "sha256": "6528d4212570d6a4ec2bc9aa14718a9cfa537941bde57547e488c22f1de129a8"
       }
     }
   },

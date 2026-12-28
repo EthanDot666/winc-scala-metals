@@ -18,7 +18,7 @@
   "targetBuildTool.title": "Build • Target build tool",
   "targetBuildTool.description": "Auto (empty) lets Metals detect; sbt selection matches the SpinalHDL workflow.",
   "defaultBspToBuildTool.title": "Build • Prefer native build-tool BSP",
-  "defaultBspToBuildTool.description": "true prefers the chosen build tool's BSP server rather than Bloop when applicable.",
+  "defaultBspToBuildTool.description": "true prefers the chosen build tool's BSP server rather than Bloop when applicable. Native Windows ARM64: required with sbt, local BSP and no-space sbt.bat.",
   "bloopSbtAlreadyInstalled.title": "Build • sbt-bloop already installed",
   "bloopSbtAlreadyInstalled.description": "Only enable if the project already provides sbt-bloop.",
   "bloopVersion.title": "Build • Bloop version",
@@ -92,6 +92,6 @@
   "defaultShell.title": "Advanced • Default shell",
   "defaultShell.description": "Optional shell path for Metals operations.",
   "plugin.name": "Scala Metals",
-  "plugin.description": "Scala language server with bundled Metals 1.6.9 and native launcher; JDK not included.",
-  "check.title": "Scala Metals: Check bundled JDK and heap"
+  "plugin.description": "Scala language server with bundled Metals 1.6.9 and native launcher; JDK not included. Windows ARM64 requires manual direct sbt BSP setup (not Bloop).",
+  "check.title": "Scala Metals: Check JDK, heap and ARM64 prerequisites"
 }

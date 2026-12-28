@@ -113,6 +113,9 @@ func detectJDKsMin(required int) []JDK {
 	out := []JDK{}
 	push := func(p string) {
 		if j, e := jdkFromMin(p, required); e == nil {
+			if arm64Windows() && nativeArmJDK(j) != nil {
+				return
+			}
 			key := j.Home
 			if runtime.GOOS == "windows" {
 				key = strings.ToLower(key)
@@ -171,6 +174,9 @@ func chooseJDK(explicit string) (JDK, error) {
 	}
 	if js := detectJDKs(); len(js) > 0 {
 		return js[0], nil
+	}
+	if arm64Windows() {
+		return JDK{}, armError("No native ARM64 JDK 17+ found")
 	}
 	return JDK{}, fmt.Errorf("JDK 17+ not found. Install JDK 17/21/25 or set Scala Metals: JDK path in Winc settings")
 }
