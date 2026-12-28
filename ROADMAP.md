@@ -123,3 +123,13 @@ release. The GUI remains untested until a real graphical environment is used.
   script and clean PATH for direct BSP, local only.
 - Next independent announced round candidate: prepare stable market registry
   manifest and reproducible multi-platform packaging/validation.
+
+## Round 6 — Feishu announcement 2026-12-28 (after complete Windows validation)
+- Verify actual independent Metals/Bloop JVM heap caps via jcmd VM.flags on the
+  genuine Windows process tree; compare existing baseline 1024/768 MiB to lower
+  Metals 768 / Bloop 512 MiB, keeping JDK, synthetic Spinal project, initial heaps,
+  GC selection and ActiveProcessorCount comparable. Bloop config replaces the
+  complete default options list; do not mistake Xmx for total working set.
+- Keep production defaults unchanged. Six real semantic assertions, time to
+  initial compile, +15s working set, concurrent runMain, normal shutdown samples.
+  Allocation failures or lower-profile semantic regressions stop additional load.

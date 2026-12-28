@@ -9,10 +9,18 @@ parser.add_argument("--mode",choices=["sbt","bloop"],required=True)
 parser.add_argument("--work",type=pathlib.Path,required=True)
 parser.add_argument("--cache",type=pathlib.Path,required=True)
 parser.add_argument("--timeout",type=int,default=420)
+parser.add_argument("--metals-xms",type=int,default=128)
+parser.add_argument("--metals-xmx",type=int,default=1024)
+parser.add_argument("--bloop-xms",type=int,default=128)
+parser.add_argument("--bloop-xmx",type=int,default=768)
+parser.add_argument("--verify-heap",action="store_true",help="Check the real JVM flags with jcmd on the current isolated process tree")
+parser.add_argument("--strict-low-heap",action="store_true",help="Do not start an additional user sbt JVM if reduced-heap assertions fail")
 parser.add_argument("--sbt-script",type=pathlib.Path,help="Explicit installed official sbt script (.bat on Windows)")
 parser.add_argument("--no-shell-server",action="store_true",help="Use documented sbt flags to disable shell server auto-start in the test project; never require extra OS socket access")
 parser.add_argument("--use-env-proxy",action="store_true",help="Use the test host's configured HTTP proxy and optional CA in a private trust store")
 a=parser.parse_args()
+if not 16<=a.metals_xms<=a.metals_xmx or not 256<=a.metals_xmx<=32768:parser.error("invalid Metals heap")
+if not 16<=a.bloop_xms<=a.bloop_xmx or not 256<=a.bloop_xmx<=32768:parser.error("invalid Bloop heap")
 root=pathlib.Path(__file__).resolve().parent.parent
 windows=os.name=="nt"
 launcher=root/"plugin/runtime"/("metals.exe" if windows else "metals")
@@ -67,10 +75,11 @@ if a.use_env_proxy:
         subprocess.run([str(jdk/"bin/keytool"),"-importcert","-noprompt","-alias","configured-test-ca","-file",cert,"-keystore",str(store),"-storepass","changeit"],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         extra.extend([f"-Djavax.net.ssl.trustStore={store}","-Djavax.net.ssl.trustStorePassword=changeit"])
     env["JAVA_TOOL_OPTIONS"]+=" "+" ".join(extra)
-args=[str(launcher),"--jdk="+str(jdk),"--min-heap=128","--max-heap=1024","--setting:string:autoImportBuilds=initial","--setting:string:targetBuildTool=sbt",
+bloop_properties=[f"-Xms{a.bloop_xms}m",f"-Xmx{a.bloop_xmx}m","-XX:ActiveProcessorCount=4"]
+args=[str(launcher),"--jdk="+str(jdk),f"--min-heap={a.metals_xms}",f"--max-heap={a.metals_xmx}","--setting:string:autoImportBuilds=initial","--setting:string:targetBuildTool=sbt",
       "--setting:boolean:defaultBspToBuildTool="+str(a.mode=="sbt").lower(),
       "--setting:boolean:inlayHints.inferredTypes.enable=true",
-      '--setting:array:bloopJvmProperties=["-Xms128m","-Xmx768m","-XX:ActiveProcessorCount=4"]']
+      "--setting:array:bloopJvmProperties="+json.dumps(bloop_properties,separators=(",",":"))]
 if a.sbt_script:
     script=a.sbt_script.resolve();assert script.is_file()
     args.append("--setting:string:sbtScript="+str(script))
@@ -125,6 +134,11 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
             r=pump(.5)
             if r and "method" not in r and r.get("id")==id:return r
         raise TimeoutError(f"response {id}")
+    def check_oom(contents):
+        # Only the isolated test logs. Stop promptly instead of consuming the full
+        # timeout if a JVM reports a real allocation/heap failure.
+        patterns=("java.lang.OutOfMemoryError","Java heap space","GC overhead limit exceeded","Could not reserve enough space for object heap","Native memory allocation (malloc) failed")
+        if any(x.lower() in contents.lower() for x in patterns):raise RuntimeError("OOM/allocation failure in isolated test JVM")
     def await_log(markers,seconds):
         logfile=proj/".metals/metals.log";deadline=time.monotonic()+seconds;last=0;global last_sample
         while time.monotonic()<deadline:
@@ -133,6 +147,8 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
                 last_sample=time.monotonic();ms=memory();total=sum(x["rss_kib"] for x in ms)
                 if total>import_peak["rss_kib"]:import_peak.update(rss_kib=total,processes=ms)
             contents=logfile.read_text(errors="replace") if logfile.exists() else ""
+            check_oom(contents)
+            if stderr.exists():check_oom(stderr.read_text(errors="replace"))
             if all(m in contents for m in markers):return contents
             if "Failed to connect with build server, no functionality will work." in contents or "Creation of .bsp/sbt failed with exit code:" in contents or "Bloop install failed" in contents or ("Bloop" in contents and ("SocketException: Operation not permitted" in contents or "Could not connect to Bloop" in contents)):raise RuntimeError("build import failed; check the project Metals log")
             if time.monotonic()-last>=15:
@@ -187,7 +203,32 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
                 else:label="other JVM"
             result.append({"pid":pid,"parent_pid":ppid,"role":label,"rss_kib":rss})
         return result
-    summary={"mode":a.mode,"platform":sys.platform,"memory_metric":"WorkingSetSize (KiB)" if windows else "RSS (KiB)"}
+    summary={"mode":a.mode,"platform":sys.platform,"memory_metric":"WorkingSetSize (KiB)" if windows else "RSS (KiB)","requested_heap_mib":{"metals":[a.metals_xms,a.metals_xmx],"bloop":[a.bloop_xms,a.bloop_xmx],"user_sbt":[128,768]},"bloop_jvm_properties":bloop_properties}
+    def heap_probe(processes):
+        results=[];expected={"Metals JVM":(a.metals_xms,a.metals_xmx),"Bloop JVM":(a.bloop_xms,a.bloop_xmx)}
+        snapshot=process_snapshot()
+        jcmd=jdk/"bin"/("jcmd.exe" if windows else "jcmd")
+        for role,(xms,xmx) in expected.items():
+            if role=="Bloop JVM" and a.mode!="bloop":continue
+            selected=[p for p in processes if p["role"]==role]
+            if len(selected)!=1:
+                results.append({"role":role,"status":"missing or ambiguous JVM","count":len(selected),"verified":False});continue
+            pid=selected[0]["pid"]
+            cmd=snapshot.get(pid,(0,0,"","",""))[2]
+            # Never log a complete command line or arbitrary -D options.
+            heap_args=re.findall(r'(?<!\S)"?(-X(?:ms|mx)\d+[kKmMgG]?)',cmd)
+            out={"role":role,"pid":pid,"command_heap_args":heap_args,"requested_initial_mib":xms,"requested_max_mib":xmx,"verified":False}
+            try:
+                result=subprocess.run([str(jcmd),str(pid),"VM.flags"],capture_output=True,text=True,errors="replace",timeout=25)
+                out["jcmd_exit"]=result.returncode
+                flags=dict(re.findall(r'-(?:XX:)(InitialHeapSize|MaxHeapSize|SoftMaxHeapSize|ThreadStackSize|ActiveProcessorCount)=(\d+)',result.stdout))
+                out["actual_vm_flags"]={k:int(v) for k,v in flags.items()}
+                out["collectors"]=re.findall(r'-XX:\+(Use(?:G1|Z|Parallel|Serial|Shenandoah)GC)',result.stdout)
+                out["verified"]=result.returncode==0 and int(flags.get("InitialHeapSize",-1))==xms*1024*1024 and int(flags.get("MaxHeapSize",-1))==xmx*1024*1024
+                if not out["verified"]:out["status"]="actual heap could not be verified or differs"
+            except (OSError,subprocess.TimeoutExpired) as exc:out["status"]=type(exc).__name__
+            results.append(out)
+        return results
     try:
         req(0,"initialize",{"processId":os.getpid(),"rootUri":proj.as_uri(),"workspaceFolders":[{"uri":proj.as_uri(),"name":"smoke"}],"capabilities":{
             "general":{"positionEncodings":["utf-32","utf-16"]},
@@ -214,6 +255,9 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
         idle_until=time.monotonic()+15
         while time.monotonic()<idle_until:pump(.5)
         summary["memory_after_compile_15s"]=memory()
+        if a.verify_heap:
+            summary["actual_heap_evidence"]=heap_probe(summary["memory_after_compile_15s"])
+            print("Actual JVM heap flags:",summary["actual_heap_evidence"],flush=True)
         summary["initial_compile_log"]=[x for x in contents.splitlines() if "compiling workspace" in x or "compiled workspace" in x or "Compilation completed" in x][-8:]
         summary["build_connection_log"]=[x for x in contents.splitlines() if "connected to build server" in x.lower() or "Imported build" in x or "indexed workspace" in x][-8:]
         if windows and a.mode=="sbt":
@@ -246,11 +290,13 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
         # Demo.scala; that assertion was a test-position bug, not a server bug.
         call=position(4,"Library.twice",len("Library.")+1)
         failures=[]
+        if a.verify_heap and not all(x["verified"] for x in summary["actual_heap_evidence"]):failures.append("actual_heap_verification")
         def semantic(name,test):
             try:
                 test();summary[name]="pass";print(name,"pass",flush=True)
             except Exception as e:
                 summary[name]="fail";summary[name+"_error"]=repr(e)[:1400];failures.append(name);print(name,"fail",repr(e)[:300],flush=True)
+            check_oom((proj/".metals/metals.log").read_text(errors="replace"))
         logpath=proj/".metals/metals.log"
         def hover():
             h=q(11,"textDocument/hover",{"textDocument":doc,"position":call})
@@ -301,27 +347,33 @@ with stderr.open("wb") as ferr, trace.open("w") as record:
         for name,fn in [("hover",hover),("cross_file_definition",cross_definition),("spinal_dependency_definition",dependency_definition),("completion",completion),("inlay_hints",inlays),("diagnostics",diagnostics)]:semantic(name,fn)
         summary["memory_after_interactions"]=memory()
         print("semantic checks complete; working-set/RSS KiB",summary["memory_after_interactions"],flush=True)
-        # Run an independent user-style sbt command while Metals is still live. It may
-        # fail due to an environment lock; record the real result separately.
-        mjar=root/"plugin/runtime/lib/org/scalameta/metals_2.13/1.6.9/metals_2.13-1.6.9.jar"
-        sbtjar=work/"sbt-launch.jar"
-        with zipfile.ZipFile(mjar) as z:sbtjar.write_bytes(z.read("sbt-launch.jar"))
-        with (work/"user-sbt.log").open("wb") as tasklog:
-            usercmd=[str(java),*opts,"-jar",str(sbtjar),"runMain smoke.Main"]
-            userproc=subprocess.Popen(usercmd,cwd=proj,env=env,stdout=tasklog,stderr=subprocess.STDOUT)
-            deadline=time.monotonic()+120;peak={"rss_kib":0,"processes":[]}
-            while userproc.poll() is None and time.monotonic()<deadline:
-                pump(.5);ms=memory()
-                try:rr=process_snapshot().get(userproc.pid,(0,0,"","",""))[1]
-                except Exception:rr=0
-                if userproc.pid in {x["pid"] for x in ms}:
-                    for item in ms:
-                        if item["pid"]==userproc.pid:item["role"]="user sbt JVM"
-                else:ms.append({"pid":userproc.pid,"role":"user sbt JVM","rss_kib":rr})
-                total=sum(x["rss_kib"] for x in ms)
-                if total>peak["rss_kib"]:peak={"rss_kib":total,"processes":ms}
-            if userproc.poll() is None:userproc.terminate();userproc.wait(timeout=10)
-            summary["concurrent_user_sbt"]={"exit":userproc.returncode,"sampled_peak":peak}
+        # Run an independent user-style sbt command while Metals is still live. It
+        # may fail due to an environment lock; record the real result separately.
+        # Do not increase memory pressure if a lower-heap profile already failed.
+        if a.strict_low_heap and failures:
+            summary["concurrent_user_sbt"]={"skipped":"reduced-heap profile failed earlier assertions"}
+        else:
+            mjar=root/"plugin/runtime/lib/org/scalameta/metals_2.13/1.6.9/metals_2.13-1.6.9.jar"
+            sbtjar=work/"sbt-launch.jar"
+            with zipfile.ZipFile(mjar) as z:sbtjar.write_bytes(z.read("sbt-launch.jar"))
+            with (work/"user-sbt.log").open("wb") as tasklog:
+                usercmd=[str(java),*opts,"-jar",str(sbtjar),"runMain smoke.Main"]
+                userproc=subprocess.Popen(usercmd,cwd=proj,env=env,stdout=tasklog,stderr=subprocess.STDOUT)
+                deadline=time.monotonic()+120;peak={"rss_kib":0,"processes":[]}
+                while userproc.poll() is None and time.monotonic()<deadline:
+                    pump(.5);ms=memory()
+                    try:rr=process_snapshot().get(userproc.pid,(0,0,"","",""))[1]
+                    except Exception:rr=0
+                    if userproc.pid in {x["pid"] for x in ms}:
+                        for item in ms:
+                            if item["pid"]==userproc.pid:item["role"]="user sbt JVM"
+                    else:ms.append({"pid":userproc.pid,"role":"user sbt JVM","rss_kib":rr})
+                    total=sum(x["rss_kib"] for x in ms)
+                    if total>peak["rss_kib"]:peak={"rss_kib":total,"processes":ms}
+                if userproc.poll() is None:userproc.terminate();userproc.wait(timeout=10)
+                summary["concurrent_user_sbt"]={"exit":userproc.returncode,"sampled_peak":peak}
+            check_oom((work/"user-sbt.log").read_text(errors="replace"))
+            if userproc.returncode!=0:failures.append("concurrent_user_sbt")
         req(99,"shutdown");r=response(99,60);assert "error" not in r and r.get("result") is None,r
         notify("exit",{});p.stdin.close();assert p.wait(timeout=40)==0
         summary["shutdown"]="pass"

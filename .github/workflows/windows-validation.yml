@@ -10,6 +10,14 @@ on:
           - direct
         default: bloop
         required: true
+      heap_profile:
+        type: choice
+        description: 'Bloop heap profile; existing production defaults stay unchanged'
+        options:
+          - baseline
+          - lower
+        default: baseline
+        required: true
 permissions:
   contents: read
 jobs:
@@ -85,7 +93,11 @@ jobs:
         if: inputs.mode == 'bloop'
         shell: pwsh
         run: |
-          python tests/sbt_integration.py --mode bloop --work "$env:RUNNER_TEMP/bsp-smoke" --cache "$env:RUNNER_TEMP/bsp-cache" --timeout 720
+          $heaps = @('--metals-xmx','1024','--bloop-xmx','768','--verify-heap')
+          if ('${{ inputs.heap_profile }}' -eq 'lower') {
+            $heaps = @('--metals-xmx','768','--bloop-xmx','512','--verify-heap','--strict-low-heap')
+          }
+          python tests/sbt_integration.py --mode bloop --work "$env:RUNNER_TEMP/bsp-smoke" --cache "$env:RUNNER_TEMP/bsp-cache" --timeout 720 @heaps
       - name: Direct sbt BSP on physical no-space path and clean per-step PATH
         if: inputs.mode == 'direct'
         shell: pwsh
