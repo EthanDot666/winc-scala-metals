@@ -1,0 +1,835 @@
+{
+  "$schema": "https://winc.si/schema/plugin.schema.json",
+  "manifestVersion": 1,
+  "type": "code",
+  "id": "ethan.scala-metals",
+  "name": "%plugin.name%",
+  "description": "%plugin.description%",
+  "version": "0.1.0",
+  "winc": ">=0.4.0,<0.5.0",
+  "license": "LicenseRef-MITNC-1.0",
+  "categories": [
+    "languages",
+    "tools"
+  ],
+  "platforms": [
+    "windows",
+    "linux"
+  ],
+  "permissions": [
+    "process"
+  ],
+  "main": {
+    "command": {
+      "windows": "\"${plugin:dir}/runtime/metals.exe\" --winc-main",
+      "linux": "\"${plugin:dir}/runtime/metals\" --winc-main"
+    },
+    "files": [
+      "runtime/DEPENDENCIES.json",
+      "runtime/lib/at/yawk/lz4/lz4-java/1.8.1/lz4-java-1.8.1.jar",
+      "runtime/lib/ch/epfl/scala/bloop-config_2.13/2.3.3/bloop-config_2.13-2.3.3.jar",
+      "runtime/lib/ch/epfl/scala/bloop-rifle_2.13/2.1.2/bloop-rifle_2.13-2.1.2.jar",
+      "runtime/lib/ch/epfl/scala/bsp4j/2.2.0-M2/bsp4j-2.2.0-M2.jar",
+      "runtime/lib/ch/epfl/scala/com-microsoft-java-debug-core/0.34.0%2B44/com-microsoft-java-debug-core-0.34.0%2B44.jar",
+      "runtime/lib/ch/epfl/scala/libdaemon_2.13/0.0.12/libdaemon_2.13-0.0.12.jar",
+      "runtime/lib/ch/epfl/scala/scala-debug-adapter_2.13/4.2.13/scala-debug-adapter_2.13-4.2.13.jar",
+      "runtime/lib/ch/epfl/scala/scalafix-interfaces/0.14.8/scalafix-interfaces-0.14.8.jar",
+      "runtime/lib/com/ethlo/time/itu/1.14.0/itu-1.14.0.jar",
+      "runtime/lib/com/fasterxml/jackson/core/jackson-annotations/2.21/jackson-annotations-2.21.jar",
+      "runtime/lib/com/github/plokhotnyuk/jsoniter-scala/jsoniter-scala-core_2.13/2.13.5.2/jsoniter-scala-core_2.13-2.13.5.2.jar",
+      "runtime/lib/com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.jar",
+      "runtime/lib/com/google/code/gson/gson/2.14.0/gson-2.14.0.jar",
+      "runtime/lib/com/google/errorprone/error_prone_annotations/2.50.0/error_prone_annotations-2.50.0.jar",
+      "runtime/lib/com/google/guava/failureaccess/1.0.3/failureaccess-1.0.3.jar",
+      "runtime/lib/com/google/guava/guava/33.7.1-jre/guava-33.7.1-jre.jar",
+      "runtime/lib/com/google/guava/listenablefuture/9999.0-empty-to-avoid-conflict-with-guava/listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar",
+      "runtime/lib/com/google/j2objc/j2objc-annotations/3.1/j2objc-annotations-3.1.jar",
+      "runtime/lib/com/google/protobuf/protobuf-java/4.36.1/protobuf-java-4.36.1.jar",
+      "runtime/lib/com/googlecode/java-diff-utils/diffutils/1.3.0/diffutils-1.3.0.jar",
+      "runtime/lib/com/h2database/h2/2.5.250/h2-2.5.250.jar",
+      "runtime/lib/com/lihaoyi/fansi_2.13/0.5.1/fansi_2.13-0.5.1.jar",
+      "runtime/lib/com/lihaoyi/geny_2.13/1.1.1/geny_2.13-1.1.1.jar",
+      "runtime/lib/com/lihaoyi/requests_2.13/0.9.3/requests_2.13-0.9.3.jar",
+      "runtime/lib/com/lihaoyi/sourcecode_2.13/0.4.4/sourcecode_2.13-0.4.4.jar",
+      "runtime/lib/com/lihaoyi/ujson_2.13/4.4.3/ujson_2.13-4.4.3.jar",
+      "runtime/lib/com/lihaoyi/unroll-annotation_2.13/0.3.0/unroll-annotation_2.13-0.3.0.jar",
+      "runtime/lib/com/lihaoyi/upickle-core_2.13/4.4.3/upickle-core_2.13-4.4.3.jar",
+      "runtime/lib/com/networknt/json-schema-validator/3.0.6/json-schema-validator-3.0.6.jar",
+      "runtime/lib/com/outr/moduload_2.13/1.1.7/moduload_2.13-1.1.7.jar",
+      "runtime/lib/com/outr/perfolation_2.13/1.3.0/perfolation_2.13-1.3.0.jar",
+      "runtime/lib/com/outr/scribe-file_2.13/3.19.0/scribe-file_2.13-3.19.0.jar",
+      "runtime/lib/com/outr/scribe-slf4j2_2.13/3.19.0/scribe-slf4j2_2.13-3.19.0.jar",
+      "runtime/lib/com/outr/scribe_2.13/3.19.0/scribe_2.13-3.19.0.jar",
+      "runtime/lib/com/swoval/file-tree-views/2.1.12/file-tree-views-2.1.12.jar",
+      "runtime/lib/com/thesamet/scalapb/lenses_2.13/0.11.17/lenses_2.13-0.11.17.jar",
+      "runtime/lib/com/thesamet/scalapb/scalapb-runtime_2.13/0.11.17/scalapb-runtime_2.13-0.11.17.jar",
+      "runtime/lib/com/typesafe/config/1.4.9/config-1.4.9.jar",
+      "runtime/lib/commons-io/commons-io/2.22.0/commons-io-2.22.0.jar",
+      "runtime/lib/io/get-coursier/cache-util/2.1.25-M26/cache-util-2.1.25-M26.jar",
+      "runtime/lib/io/get-coursier/coursier-cache_2.13/2.1.25-M26/coursier-cache_2.13-2.1.25-M26.jar",
+      "runtime/lib/io/get-coursier/coursier-core_2.13/2.1.25-M26/coursier-core_2.13-2.1.25-M26.jar",
+      "runtime/lib/io/get-coursier/coursier-paths/2.1.25-M26/coursier-paths-2.1.25-M26.jar",
+      "runtime/lib/io/get-coursier/coursier-proxy-setup/2.1.25-M26/coursier-proxy-setup-2.1.25-M26.jar",
+      "runtime/lib/io/get-coursier/coursier-sbt-maven-repository_2.13/2.1.25-M26/coursier-sbt-maven-repository_2.13-2.1.25-M26.jar",
+      "runtime/lib/io/get-coursier/coursier-util_2.13/2.1.25-M26/coursier-util_2.13-2.1.25-M26.jar",
+      "runtime/lib/io/get-coursier/coursier_2.13/2.1.25-M26/coursier_2.13-2.1.25-M26.jar",
+      "runtime/lib/io/get-coursier/dependency_2.13/0.3.2/dependency_2.13-0.3.2.jar",
+      "runtime/lib/io/get-coursier/interface/1.0.29-M2/interface-1.0.29-M2.jar",
+      "runtime/lib/io/get-coursier/jniutils/windows-jni-utils/0.3.4/windows-jni-utils-0.3.4.jar",
+      "runtime/lib/io/get-coursier/util/directories/0.1.4/directories-0.1.4.jar",
+      "runtime/lib/io/get-coursier/util/directories-jni/0.1.4/directories-jni-0.1.4.jar",
+      "runtime/lib/io/get-coursier/versions_2.13/0.5.3/versions_2.13-0.5.3.jar",
+      "runtime/lib/io/github/alexarchambault/concurrent-reference-hash-map/1.1.0/concurrent-reference-hash-map-1.1.0.jar",
+      "runtime/lib/io/github/alexarchambault/is-terminal/0.1.2/is-terminal-0.1.2.jar",
+      "runtime/lib/io/github/alexarchambault/windows-ansi/windows-ansi/0.0.6/windows-ansi-0.0.6.jar",
+      "runtime/lib/io/github/cquiroz/scala-java-time-tzdb_2.13/2.6.0/scala-java-time-tzdb_2.13-2.6.0.jar",
+      "runtime/lib/io/github/cquiroz/scala-java-time_2.13/2.6.0/scala-java-time_2.13-2.6.0.jar",
+      "runtime/lib/io/github/java-diff-utils/java-diff-utils/4.16/java-diff-utils-4.16.jar",
+      "runtime/lib/io/modelcontextprotocol/sdk/mcp/2.0.1/mcp-2.0.1.jar",
+      "runtime/lib/io/modelcontextprotocol/sdk/mcp-core/2.0.1/mcp-core-2.0.1.jar",
+      "runtime/lib/io/modelcontextprotocol/sdk/mcp-json-jackson3/2.0.1/mcp-json-jackson3-2.0.1.jar",
+      "runtime/lib/io/projectreactor/reactor-core/3.7.0/reactor-core-3.7.0.jar",
+      "runtime/lib/io/reactivex/rxjava2/rxjava/2.2.21/rxjava-2.2.21.jar",
+      "runtime/lib/io/undertow/undertow-core/2.3.12.Final/undertow-core-2.3.12.Final.jar",
+      "runtime/lib/io/undertow/undertow-servlet/2.3.12.Final/undertow-servlet-2.3.12.Final.jar",
+      "runtime/lib/jakarta/annotation/jakarta.annotation-api/2.1.1/jakarta.annotation-api-2.1.1.jar",
+      "runtime/lib/jakarta/servlet/jakarta.servlet-api/6.0.0/jakarta.servlet-api-6.0.0.jar",
+      "runtime/lib/net/java/dev/jna/jna/5.19.0/jna-5.19.0.jar",
+      "runtime/lib/net/java/dev/jna/jna-platform/5.19.0/jna-platform-5.19.0.jar",
+      "runtime/lib/org/apache/commons/commons-lang3/3.20.0/commons-lang3-3.20.0.jar",
+      "runtime/lib/org/eclipse/jdt/org.eclipse.jdt.core/3.25.0/org.eclipse.jdt.core-3.25.0.jar",
+      "runtime/lib/org/eclipse/lsp4j/org.eclipse.lsp4j/1.0.0/org.eclipse.lsp4j-1.0.0.jar",
+      "runtime/lib/org/eclipse/lsp4j/org.eclipse.lsp4j.debug/1.0.0/org.eclipse.lsp4j.debug-1.0.0.jar",
+      "runtime/lib/org/eclipse/lsp4j/org.eclipse.lsp4j.generator/0.20.1/org.eclipse.lsp4j.generator-0.20.1.jar",
+      "runtime/lib/org/eclipse/lsp4j/org.eclipse.lsp4j.jsonrpc/1.0.0/org.eclipse.lsp4j.jsonrpc-1.0.0.jar",
+      "runtime/lib/org/eclipse/lsp4j/org.eclipse.lsp4j.jsonrpc.debug/1.0.0/org.eclipse.lsp4j.jsonrpc.debug-1.0.0.jar",
+      "runtime/lib/org/eclipse/platform/org.eclipse.ant.core/3.5.500/org.eclipse.ant.core-3.5.500.jar",
+      "runtime/lib/org/eclipse/platform/org.eclipse.compare.core/3.6.600/org.eclipse.compare.core-3.6.600.jar",
+      "runtime/lib/org/eclipse/platform/org.eclipse.core.commands/3.9.500/org.eclipse.core.commands-3.9.500.jar",
+      "runtime/lib/org/eclipse/platform/org.eclipse.core.contenttype/3.7.500/org.eclipse.core.contenttype-3.7.500.jar",
+      "runtime/lib/org/eclipse/platform/org.eclipse.core.expressions/3.6.500/org.eclipse.core.expressions-3.6.500.jar",
+      "runtime/lib/org/eclipse/platform/org.eclipse.core.filesystem/1.7.500/org.eclipse.core.filesystem-1.7.500.jar",
+      "runtime/lib/org/eclipse/platform/org.eclipse.core.jobs/3.10.500/org.eclipse.core.jobs-3.10.500.jar",
+      "runtime/lib/org/eclipse/platform/org.eclipse.core.resources/3.13.500/org.eclipse.core.resources-3.13.500.jar",
+      "runtime/lib/org/eclipse/platform/org.eclipse.core.runtime/3.16.0/org.eclipse.core.runtime-3.16.0.jar",
+      "runtime/lib/org/eclipse/platform/org.eclipse.core.variables/3.4.600/org.eclipse.core.variables-3.4.600.jar",
+      "runtime/lib/org/eclipse/platform/org.eclipse.equinox.app/1.4.300/org.eclipse.equinox.app-1.4.300.jar",
+      "runtime/lib/org/eclipse/platform/org.eclipse.equinox.common/3.10.600/org.eclipse.equinox.common-3.10.600.jar",
+      "runtime/lib/org/eclipse/platform/org.eclipse.equinox.preferences/3.7.600/org.eclipse.equinox.preferences-3.7.600.jar",
+      "runtime/lib/org/eclipse/platform/org.eclipse.equinox.registry/3.8.600/org.eclipse.equinox.registry-3.8.600.jar",
+      "runtime/lib/org/eclipse/platform/org.eclipse.osgi/3.15.0/org.eclipse.osgi-3.15.0.jar",
+      "runtime/lib/org/eclipse/platform/org.eclipse.team.core/3.8.700/org.eclipse.team.core-3.8.700.jar",
+      "runtime/lib/org/eclipse/platform/org.eclipse.text/3.9.0/org.eclipse.text-3.9.0.jar",
+      "runtime/lib/org/eclipse/xtend/org.eclipse.xtend.lib/2.28.0/org.eclipse.xtend.lib-2.28.0.jar",
+      "runtime/lib/org/eclipse/xtend/org.eclipse.xtend.lib.macro/2.28.0/org.eclipse.xtend.lib.macro-2.28.0.jar",
+      "runtime/lib/org/eclipse/xtext/org.eclipse.xtext.xbase.lib/2.28.0/org.eclipse.xtext.xbase.lib-2.28.0.jar",
+      "runtime/lib/org/flywaydb/flyway-core/12.10.0/flyway-core-12.10.0.jar",
+      "runtime/lib/org/fusesource/jansi/jansi/2.4.1/jansi-2.4.1.jar",
+      "runtime/lib/org/jboss/logging/jboss-logging/3.4.3.Final/jboss-logging-3.4.3.Final.jar",
+      "runtime/lib/org/jboss/threads/jboss-threads/3.5.0.Final/jboss-threads-3.5.0.Final.jar",
+      "runtime/lib/org/jboss/xnio/xnio-api/3.8.17.Final/xnio-api-3.8.17.Final.jar",
+      "runtime/lib/org/jboss/xnio/xnio-nio/3.8.17.Final/xnio-nio-3.8.17.Final.jar",
+      "runtime/lib/org/jline/jline/3.29.0/jline-3.29.0-jdk8.jar",
+      "runtime/lib/org/jsoup/jsoup/1.23.2/jsoup-1.23.2.jar",
+      "runtime/lib/org/jspecify/jspecify/1.0.1/jspecify-1.0.1.jar",
+      "runtime/lib/org/openjdk/jol/jol-core/0.17/jol-core-0.17.jar",
+      "runtime/lib/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar",
+      "runtime/lib/org/ow2/asm/asm-analysis/9.10.1/asm-analysis-9.10.1.jar",
+      "runtime/lib/org/ow2/asm/asm-tree/9.10.1/asm-tree-9.10.1.jar",
+      "runtime/lib/org/ow2/asm/asm-util/9.10.1/asm-util-9.10.1.jar",
+      "runtime/lib/org/playframework/twirl/twirl-compiler_2.13/2.0.9/twirl-compiler_2.13-2.0.9.jar",
+      "runtime/lib/org/playframework/twirl/twirl-parser_2.13/2.0.9/twirl-parser_2.13-2.0.9.jar",
+      "runtime/lib/org/portable-scala/portable-scala-reflect_2.13/1.1.3/portable-scala-reflect_2.13-1.1.3.jar",
+      "runtime/lib/org/reactivestreams/reactive-streams/1.0.4/reactive-streams-1.0.4.jar",
+      "runtime/lib/org/scala-lang/modules/scala-collection-compat_2.13/2.14.0/scala-collection-compat_2.13-2.14.0.jar",
+      "runtime/lib/org/scala-lang/modules/scala-java8-compat_2.13/1.0.2/scala-java8-compat_2.13-1.0.2.jar",
+      "runtime/lib/org/scala-lang/modules/scala-parallel-collections_2.13/1.2.0/scala-parallel-collections_2.13-1.2.0.jar",
+      "runtime/lib/org/scala-lang/modules/scala-parser-combinators_2.13/1.1.2/scala-parser-combinators_2.13-1.1.2.jar",
+      "runtime/lib/org/scala-lang/modules/scala-xml_2.13/2.5.0/scala-xml_2.13-2.5.0.jar",
+      "runtime/lib/org/scala-lang/scala-compiler/2.13.18/scala-compiler-2.13.18.jar",
+      "runtime/lib/org/scala-lang/scala-library/2.13.18/scala-library-2.13.18.jar",
+      "runtime/lib/org/scala-lang/scala-reflect/2.13.18/scala-reflect-2.13.18.jar",
+      "runtime/lib/org/scala-lang/scala3-library_3/3.3.7/scala3-library_3-3.3.7.jar",
+      "runtime/lib/org/scala-lang/scalap/2.13.15/scalap-2.13.15.jar",
+      "runtime/lib/org/scala-sbt/ipcsocket/ipcsocket/1.8.0/ipcsocket-1.8.0.jar",
+      "runtime/lib/org/scala-sbt/test-agent/1.12.14/test-agent-1.12.14.jar",
+      "runtime/lib/org/scala-sbt/test-interface/1.0/test-interface-1.0.jar",
+      "runtime/lib/org/scalameta/common2_2.13/4.17.4/common2_2.13-4.17.4.jar",
+      "runtime/lib/org/scalameta/common_2.13/4.17.4/common_2.13-4.17.4.jar",
+      "runtime/lib/org/scalameta/io_2.13/4.17.4/io_2.13-4.17.4.jar",
+      "runtime/lib/org/scalameta/mdoc-interfaces/2.9.2/mdoc-interfaces-2.9.2.jar",
+      "runtime/lib/org/scalameta/metaconfig-core_2.13/0.18.8/metaconfig-core_2.13-0.18.8.jar",
+      "runtime/lib/org/scalameta/metaconfig-pprint_2.13/0.18.8/metaconfig-pprint_2.13-0.18.8.jar",
+      "runtime/lib/org/scalameta/metals_2.13/1.6.9/metals_2.13-1.6.9.jar",
+      "runtime/lib/org/scalameta/mtags-interfaces/1.6.9/mtags-interfaces-1.6.9.jar",
+      "runtime/lib/org/scalameta/mtags-java_2.13/1.6.9/mtags-java_2.13-1.6.9.jar",
+      "runtime/lib/org/scalameta/mtags-shared_2.13.18/1.6.9/mtags-shared_2.13.18-1.6.9.jar",
+      "runtime/lib/org/scalameta/mtags_2.13.18/1.6.9/mtags_2.13.18-1.6.9.jar",
+      "runtime/lib/org/scalameta/parsers_2.13/4.17.4/parsers_2.13-4.17.4.jar",
+      "runtime/lib/org/scalameta/scalafmt-dynamic-core_2.13/3.11.5/scalafmt-dynamic-core_2.13-3.11.5.jar",
+      "runtime/lib/org/scalameta/scalafmt-dynamic_2.13/3.11.5/scalafmt-dynamic_2.13-3.11.5.jar",
+      "runtime/lib/org/scalameta/scalafmt-interfaces/3.11.5/scalafmt-interfaces-3.11.5.jar",
+      "runtime/lib/org/scalameta/scalafmt-sysops_2.13/3.11.5/scalafmt-sysops_2.13-3.11.5.jar",
+      "runtime/lib/org/scalameta/scalameta_2.13/4.17.4/scalameta_2.13-4.17.4.jar",
+      "runtime/lib/org/scalameta/semanticdb-metap_2.13.18/4.17.4/semanticdb-metap_2.13.18-4.17.4.jar",
+      "runtime/lib/org/scalameta/semanticdb-scalac-core_2.13.18/4.17.4/semanticdb-scalac-core_2.13.18-4.17.4.jar",
+      "runtime/lib/org/scalameta/semanticdb-shared_2.13/4.17.4/semanticdb-shared_2.13-4.17.4.jar",
+      "runtime/lib/org/scalameta/trees2_2.13/4.17.4/trees2_2.13-4.17.4.jar",
+      "runtime/lib/org/scalameta/trees_2.13/4.17.4/trees_2.13-4.17.4.jar",
+      "runtime/lib/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+      "runtime/lib/org/snakeyaml/snakeyaml-engine/3.0.1/snakeyaml-engine-3.0.1.jar",
+      "runtime/lib/org/typelevel/paiges-core_2.13/0.4.4/paiges-core_2.13-0.4.4.jar",
+      "runtime/lib/org/virtuslab/scala-cli/config_3/1.14.0/config_3-1.14.0.jar",
+      "runtime/lib/org/virtuslab/scala-cli/scala-cli-bsp/1.14.0/scala-cli-bsp-1.14.0.jar",
+      "runtime/lib/org/virtuslab/scala-cli/specification-level_3/1.14.0/specification-level_3-1.14.0.jar",
+      "runtime/lib/org/wildfly/client/wildfly-client-config/1.0.1.Final/wildfly-client-config-1.0.1.Final.jar",
+      "runtime/lib/org/wildfly/common/wildfly-common/1.6.0.Final/wildfly-common-1.6.0.Final.jar",
+      "runtime/lib/tools/jackson/core/jackson-core/3.1.4/jackson-core-3.1.4.jar",
+      "runtime/lib/tools/jackson/core/jackson-databind/3.1.4/jackson-databind-3.1.4.jar",
+      "runtime/lib/tools/jackson/dataformat/jackson-dataformat-yaml/3.1.4/jackson-dataformat-yaml-3.1.4.jar",
+      "runtime/licenses/Apache-2.0.txt",
+      "runtime/licenses/ch/epfl/scala/bloop-rifle_2.13/2.1.2/bloop-rifle_2.13-2.1.2/LICENSE.md",
+      "runtime/licenses/ch/epfl/scala/bloop-rifle_2.13/2.1.2/bloop-rifle_2.13-2.1.2/NOTICE.md",
+      "runtime/licenses/com/ethlo/time/itu/1.14.0/itu-1.14.0/THIRD-PARTY.txt",
+      "runtime/licenses/com/fasterxml/jackson/core/jackson-annotations/2.21/jackson-annotations-2.21/META-INF_LICENSE",
+      "runtime/licenses/com/fasterxml/jackson/core/jackson-annotations/2.21/jackson-annotations-2.21/META-INF_NOTICE",
+      "runtime/licenses/com/google/guava/failureaccess/1.0.3/failureaccess-1.0.3/META-INF_LICENSE",
+      "runtime/licenses/com/google/guava/guava/33.7.1-jre/guava-33.7.1-jre/META-INF_LICENSE",
+      "runtime/licenses/commons-io/commons-io/2.22.0/commons-io-2.22.0/META-INF_LICENSE.txt",
+      "runtime/licenses/commons-io/commons-io/2.22.0/commons-io-2.22.0/META-INF_NOTICE.txt",
+      "runtime/licenses/io/get-coursier/coursier-util_2.13/2.1.25-M26/coursier-util_2.13-2.1.25-M26/META-INF_jsoup_LICENSE",
+      "runtime/licenses/jakarta/annotation/jakarta.annotation-api/2.1.1/jakarta.annotation-api-2.1.1/META-INF_LICENSE.md",
+      "runtime/licenses/jakarta/annotation/jakarta.annotation-api/2.1.1/jakarta.annotation-api-2.1.1/META-INF_NOTICE.md",
+      "runtime/licenses/net/java/dev/jna/jna/5.19.0/jna-5.19.0/META-INF_LICENSE",
+      "runtime/licenses/net/java/dev/jna/jna-platform/5.19.0/jna-platform-5.19.0/META-INF_LICENSE",
+      "runtime/licenses/org/apache/commons/commons-lang3/3.20.0/commons-lang3-3.20.0/META-INF_LICENSE.txt",
+      "runtime/licenses/org/apache/commons/commons-lang3/3.20.0/commons-lang3-3.20.0/META-INF_NOTICE.txt",
+      "runtime/licenses/org/eclipse/platform/org.eclipse.ant.core/3.5.500/org.eclipse.ant.core-3.5.500/about_files_NOTICE",
+      "runtime/licenses/org/eclipse/platform/org.eclipse.equinox.app/1.4.300/org.eclipse.equinox.app-1.4.300/about_files_LICENSE-2.0.txt",
+      "runtime/licenses/org/eclipse/platform/org.eclipse.equinox.preferences/3.7.600/org.eclipse.equinox.preferences-3.7.600/about_files_LICENSE-2.0.txt",
+      "runtime/licenses/org/eclipse/platform/org.eclipse.equinox.registry/3.8.600/org.eclipse.equinox.registry-3.8.600/about_files_LICENSE-2.0.txt",
+      "runtime/licenses/org/eclipse/platform/org.eclipse.equinox.registry/3.8.600/org.eclipse.equinox.registry-3.8.600/about_files_NOTICE.txt",
+      "runtime/licenses/org/eclipse/platform/org.eclipse.osgi/3.15.0/org.eclipse.osgi-3.15.0/about_files_LICENSE-2.0.txt",
+      "runtime/licenses/org/eclipse/platform/org.eclipse.text/3.9.0/org.eclipse.text-3.9.0/org_eclipse_text_edits_CopyingRangeMarker.class",
+      "runtime/licenses/org/flywaydb/flyway-core/12.10.0/flyway-core-12.10.0/META-INF_LICENSE.txt",
+      "runtime/licenses/org/flywaydb/flyway-core/12.10.0/flyway-core-12.10.0/org_flywaydb_core_extensibility_LicenseGuard.class",
+      "runtime/licenses/org/flywaydb/flyway-core/12.10.0/flyway-core-12.10.0/org_flywaydb_core_extensibility_LicenseSupport.class",
+      "runtime/licenses/org/flywaydb/flyway-core/12.10.0/flyway-core-12.10.0/org_flywaydb_core_internal_license_LicenseProvider.class",
+      "runtime/licenses/org/flywaydb/flyway-core/12.10.0/flyway-core-12.10.0/org_flywaydb_core_internal_proprietaryStubs_LicenseSupportStub.class",
+      "runtime/licenses/org/jboss/logging/jboss-logging/3.4.3.Final/jboss-logging-3.4.3.Final/META-INF_LICENSE.txt",
+      "runtime/licenses/org/jboss/threads/jboss-threads/3.5.0.Final/jboss-threads-3.5.0.Final/META-INF_LICENSE.txt",
+      "runtime/licenses/org/jsoup/jsoup/1.23.2/jsoup-1.23.2/META-INF_jsoup_LICENSE",
+      "runtime/licenses/org/openjdk/jol/jol-core/0.17/jol-core-0.17/LICENSE",
+      "runtime/licenses/org/openjdk/jol/jol-core/0.17/jol-core-0.17/THIRD-PARTY",
+      "runtime/licenses/org/scala-lang/scala-compiler/2.13.18/scala-compiler-2.13.18/LICENSE",
+      "runtime/licenses/org/scala-lang/scala-compiler/2.13.18/scala-compiler-2.13.18/NOTICE",
+      "runtime/licenses/org/scala-lang/scala-library/2.13.18/scala-library-2.13.18/LICENSE",
+      "runtime/licenses/org/scala-lang/scala-library/2.13.18/scala-library-2.13.18/NOTICE",
+      "runtime/licenses/org/scala-lang/scala-reflect/2.13.18/scala-reflect-2.13.18/LICENSE",
+      "runtime/licenses/org/scala-lang/scala-reflect/2.13.18/scala-reflect-2.13.18/NOTICE",
+      "runtime/licenses/org/scala-lang/scalap/2.13.15/scalap-2.13.15/LICENSE",
+      "runtime/licenses/org/scala-lang/scalap/2.13.15/scalap-2.13.15/NOTICE",
+      "runtime/licenses/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17/META-INF_LICENSE.txt",
+      "runtime/licenses/tools/jackson/core/jackson-core/3.1.4/jackson-core-3.1.4/META-INF_LICENSE",
+      "runtime/licenses/tools/jackson/core/jackson-core/3.1.4/jackson-core-3.1.4/META-INF_NOTICE",
+      "runtime/licenses/tools/jackson/core/jackson-databind/3.1.4/jackson-databind-3.1.4/META-INF_LICENSE",
+      "runtime/licenses/tools/jackson/core/jackson-databind/3.1.4/jackson-databind-3.1.4/META-INF_NOTICE",
+      "runtime/licenses/tools/jackson/dataformat/jackson-dataformat-yaml/3.1.4/jackson-dataformat-yaml-3.1.4/META-INF_LICENSE",
+      "runtime/licenses/tools/jackson/dataformat/jackson-dataformat-yaml/3.1.4/jackson-dataformat-yaml-3.1.4/META-INF_NOTICE",
+      "runtime/metals-server.jar"
+    ]
+  },
+  "contributes": {
+    "settings": [
+      {
+        "key": "launcherPath",
+        "title": "%launcherPath.title%",
+        "description": "%launcherPath.description%",
+        "type": "choice",
+        "page": "languageServers",
+        "default": "",
+        "discover": {
+          "browse": "file",
+          "command": {
+            "command": {
+              "windows": "${plugin:dir}/runtime/metals.exe",
+              "linux": "${plugin:dir}/runtime/metals"
+            },
+            "args": [
+              "--launcher-path"
+            ],
+            "shell": false
+          },
+          "auto": {
+            "windows": "~/AppData/Roaming/winc/plugins/ethan.scala-metals/runtime/metals.exe",
+            "linux": "~/.config/winc/plugins/ethan.scala-metals/runtime/metals"
+          }
+        }
+      },
+      {
+        "key": "jdkPath",
+        "title": "%jdkPath.title%",
+        "description": "%jdkPath.description%",
+        "type": "choice",
+        "page": "languageServers",
+        "default": "",
+        "discover": {
+          "browse": "folder",
+          "command": {
+            "command": {
+              "windows": "${plugin:dir}/runtime/metals.exe",
+              "linux": "${plugin:dir}/runtime/metals"
+            },
+            "args": [
+              "--list-jdks"
+            ],
+            "shell": false
+          }
+        }
+      },
+      {
+        "key": "projectJdkPath",
+        "title": "%projectJdkPath.title%",
+        "description": "%projectJdkPath.description%",
+        "type": "choice",
+        "page": "languageServers",
+        "default": "",
+        "discover": {
+          "browse": "folder",
+          "command": {
+            "command": {
+              "windows": "${plugin:dir}/runtime/metals.exe",
+              "linux": "${plugin:dir}/runtime/metals"
+            },
+            "args": [
+              "--list-jdks"
+            ],
+            "shell": false
+          }
+        }
+      },
+      {
+        "key": "minHeapMiB",
+        "title": "%minHeapMiB.title%",
+        "description": "%minHeapMiB.description%",
+        "type": "number",
+        "page": "languageServers",
+        "default": 128,
+        "min": 16,
+        "max": 32768,
+        "integer": true
+      },
+      {
+        "key": "maxHeapMiB",
+        "title": "%maxHeapMiB.title%",
+        "description": "%maxHeapMiB.description%",
+        "type": "number",
+        "page": "languageServers",
+        "default": 1024,
+        "min": 256,
+        "max": 32768,
+        "integer": true
+      },
+      {
+        "key": "extraJvmOptions",
+        "title": "%extraJvmOptions.title%",
+        "description": "%extraJvmOptions.description%",
+        "type": "string",
+        "page": "languageServers",
+        "default": "[]",
+        "multiline": true
+      },
+      {
+        "key": "disableShowMessageRequest",
+        "title": "%disableShowMessageRequest.title%",
+        "description": "%disableShowMessageRequest.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": true
+      },
+      {
+        "key": "autoImportBuilds",
+        "title": "%autoImportBuilds.title%",
+        "description": "%autoImportBuilds.description%",
+        "type": "choice",
+        "page": "languageServers",
+        "default": "initial",
+        "options": [
+          "off",
+          "initial",
+          "all"
+        ]
+      },
+      {
+        "key": "targetBuildTool",
+        "title": "%targetBuildTool.title%",
+        "description": "%targetBuildTool.description%",
+        "type": "choice",
+        "page": "languageServers",
+        "default": "sbt",
+        "options": [
+          "auto",
+          "sbt",
+          "mill",
+          "scala-cli",
+          "gradle",
+          "mvn",
+          "bazel",
+          "deder"
+        ]
+      },
+      {
+        "key": "defaultBspToBuildTool",
+        "title": "%defaultBspToBuildTool.title%",
+        "description": "%defaultBspToBuildTool.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "bloopSbtAlreadyInstalled",
+        "title": "%bloopSbtAlreadyInstalled.title%",
+        "description": "%bloopSbtAlreadyInstalled.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "bloopVersion",
+        "title": "%bloopVersion.title%",
+        "description": "%bloopVersion.description%",
+        "type": "string",
+        "page": "languageServers",
+        "default": ""
+      },
+      {
+        "key": "bloopJvmProperties",
+        "title": "%bloopJvmProperties.title%",
+        "description": "%bloopJvmProperties.description%",
+        "type": "string",
+        "page": "languageServers",
+        "default": "",
+        "multiline": true
+      },
+      {
+        "key": "sbtScript",
+        "title": "%sbtScript.title%",
+        "description": "%sbtScript.description%",
+        "type": "file",
+        "page": "languageServers",
+        "default": ""
+      },
+      {
+        "key": "millScript",
+        "title": "%millScript.title%",
+        "description": "%millScript.description%",
+        "type": "file",
+        "page": "languageServers",
+        "default": ""
+      },
+      {
+        "key": "mavenScript",
+        "title": "%mavenScript.title%",
+        "description": "%mavenScript.description%",
+        "type": "file",
+        "page": "languageServers",
+        "default": ""
+      },
+      {
+        "key": "gradleScript",
+        "title": "%gradleScript.title%",
+        "description": "%gradleScript.description%",
+        "type": "file",
+        "page": "languageServers",
+        "default": ""
+      },
+      {
+        "key": "scalaCliLauncher",
+        "title": "%scalaCliLauncher.title%",
+        "description": "%scalaCliLauncher.description%",
+        "type": "file",
+        "page": "languageServers",
+        "default": ""
+      },
+      {
+        "key": "customProjectRoot",
+        "title": "%customProjectRoot.title%",
+        "description": "%customProjectRoot.description%",
+        "type": "string",
+        "page": "languageServers",
+        "default": ""
+      },
+      {
+        "key": "fallbackScalaVersion",
+        "title": "%fallbackScalaVersion.title%",
+        "description": "%fallbackScalaVersion.description%",
+        "type": "string",
+        "page": "languageServers",
+        "default": "automatic"
+      },
+      {
+        "key": "enableBestEffort",
+        "title": "%enableBestEffort.title%",
+        "description": "%enableBestEffort.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "verboseCompilation",
+        "title": "%verboseCompilation.title%",
+        "description": "%verboseCompilation.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "excludedPackages",
+        "title": "%excludedPackages.title%",
+        "description": "%excludedPackages.description%",
+        "type": "string",
+        "page": "languageServers",
+        "default": "",
+        "multiline": true
+      },
+      {
+        "key": "symbolPrefixes",
+        "title": "%symbolPrefixes.title%",
+        "description": "%symbolPrefixes.description%",
+        "type": "string",
+        "page": "languageServers",
+        "default": "",
+        "multiline": true
+      },
+      {
+        "key": "enableSemanticHighlighting",
+        "title": "%enableSemanticHighlighting.title%",
+        "description": "%enableSemanticHighlighting.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": true
+      },
+      {
+        "key": "superMethodLensesEnabled",
+        "title": "%superMethodLensesEnabled.title%",
+        "description": "%superMethodLensesEnabled.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "inlayHints.inferredTypes.enable",
+        "title": "%inlayHints.inferredTypes.enable.title%",
+        "description": "%inlayHints.inferredTypes.enable.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "inlayHints.implicitArguments.enable",
+        "title": "%inlayHints.implicitArguments.enable.title%",
+        "description": "%inlayHints.implicitArguments.enable.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "inlayHints.implicitConversions.enable",
+        "title": "%inlayHints.implicitConversions.enable.title%",
+        "description": "%inlayHints.implicitConversions.enable.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "inlayHints.typeParameters.enable",
+        "title": "%inlayHints.typeParameters.enable.title%",
+        "description": "%inlayHints.typeParameters.enable.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "inlayHints.hintsInPatternMatch.enable",
+        "title": "%inlayHints.hintsInPatternMatch.enable.title%",
+        "description": "%inlayHints.hintsInPatternMatch.enable.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "inlayHints.byNameParameters.enable",
+        "title": "%inlayHints.byNameParameters.enable.title%",
+        "description": "%inlayHints.byNameParameters.enable.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "inlayHints.namedParameters.enable",
+        "title": "%inlayHints.namedParameters.enable.title%",
+        "description": "%inlayHints.namedParameters.enable.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "inlayHints.hintsXRayMode.enable",
+        "title": "%inlayHints.hintsXRayMode.enable.title%",
+        "description": "%inlayHints.hintsXRayMode.enable.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "inlayHints.closingLabels.enable",
+        "title": "%inlayHints.closingLabels.enable.title%",
+        "description": "%inlayHints.closingLabels.enable.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "scalafmtConfigPath",
+        "title": "%scalafmtConfigPath.title%",
+        "description": "%scalafmtConfigPath.description%",
+        "type": "file",
+        "page": "languageServers",
+        "default": ""
+      },
+      {
+        "key": "scalafixConfigPath",
+        "title": "%scalafixConfigPath.title%",
+        "description": "%scalafixConfigPath.description%",
+        "type": "file",
+        "page": "languageServers",
+        "default": ""
+      },
+      {
+        "key": "scalafixRulesDependencies",
+        "title": "%scalafixRulesDependencies.title%",
+        "description": "%scalafixRulesDependencies.description%",
+        "type": "string",
+        "page": "languageServers",
+        "default": "",
+        "multiline": true
+      },
+      {
+        "key": "scalafixLintEnabled",
+        "title": "%scalafixLintEnabled.title%",
+        "description": "%scalafixLintEnabled.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "enableStripMarginOnTypeFormatting",
+        "title": "%enableStripMarginOnTypeFormatting.title%",
+        "description": "%enableStripMarginOnTypeFormatting.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": true
+      },
+      {
+        "key": "enableIndentOnPaste",
+        "title": "%enableIndentOnPaste.title%",
+        "description": "%enableIndentOnPaste.description%",
+        "type": "boolean",
+        "page": "languageServers",
+        "default": false
+      },
+      {
+        "key": "javaFormat.eclipseConfigPath",
+        "title": "%javaFormat.eclipseConfigPath.title%",
+        "description": "%javaFormat.eclipseConfigPath.description%",
+        "type": "file",
+        "page": "languageServers",
+        "default": ""
+      },
+      {
+        "key": "javaFormat.eclipseProfile",
+        "title": "%javaFormat.eclipseProfile.title%",
+        "description": "%javaFormat.eclipseProfile.description%",
+        "type": "string",
+        "page": "languageServers",
+        "default": ""
+      },
+      {
+        "key": "worksheetScreenWidth",
+        "title": "%worksheetScreenWidth.title%",
+        "description": "%worksheetScreenWidth.description%",
+        "type": "number",
+        "page": "languageServers",
+        "default": 120,
+        "min": 20,
+        "max": 400,
+        "integer": true
+      },
+      {
+        "key": "worksheetCancelTimeout",
+        "title": "%worksheetCancelTimeout.title%",
+        "description": "%worksheetCancelTimeout.description%",
+        "type": "number",
+        "page": "languageServers",
+        "default": 4,
+        "min": 1,
+        "max": 120,
+        "integer": true
+      },
+      {
+        "key": "defaultShell",
+        "title": "%defaultShell.title%",
+        "description": "%defaultShell.description%",
+        "type": "string",
+        "page": "languageServers",
+        "default": ""
+      }
+    ],
+    "languageServers": [
+      {
+        "language": "scala",
+        "command": "${setting:launcherPath}",
+        "args": [
+          "--jdk=${setting:jdkPath}",
+          "--project-jdk=${setting:projectJdkPath}",
+          "--min-heap=${setting:minHeapMiB}",
+          "--max-heap=${setting:maxHeapMiB}",
+          "--jvm-options=${setting:extraJvmOptions}",
+          "--disable-show-message-request=${setting:disableShowMessageRequest}",
+          "--setting:string:autoImportBuilds=${setting:autoImportBuilds}",
+          "--setting:string:targetBuildTool=${setting:targetBuildTool}",
+          "--setting:boolean:defaultBspToBuildTool=${setting:defaultBspToBuildTool}",
+          "--setting:boolean:bloopSbtAlreadyInstalled=${setting:bloopSbtAlreadyInstalled}",
+          "--setting:string:bloopVersion=${setting:bloopVersion}",
+          "--setting:array:bloopJvmProperties=${setting:bloopJvmProperties}",
+          "--setting:string:sbtScript=${setting:sbtScript}",
+          "--setting:string:millScript=${setting:millScript}",
+          "--setting:string:mavenScript=${setting:mavenScript}",
+          "--setting:string:gradleScript=${setting:gradleScript}",
+          "--setting:string:scalaCliLauncher=${setting:scalaCliLauncher}",
+          "--setting:string:customProjectRoot=${setting:customProjectRoot}",
+          "--setting:string:fallbackScalaVersion=${setting:fallbackScalaVersion}",
+          "--setting:boolean:enableBestEffort=${setting:enableBestEffort}",
+          "--setting:boolean:verboseCompilation=${setting:verboseCompilation}",
+          "--setting:array:excludedPackages=${setting:excludedPackages}",
+          "--setting:object:symbolPrefixes=${setting:symbolPrefixes}",
+          "--setting:boolean:enableSemanticHighlighting=${setting:enableSemanticHighlighting}",
+          "--setting:boolean:superMethodLensesEnabled=${setting:superMethodLensesEnabled}",
+          "--setting:boolean:inlayHints.inferredTypes.enable=${setting:inlayHints.inferredTypes.enable}",
+          "--setting:boolean:inlayHints.implicitArguments.enable=${setting:inlayHints.implicitArguments.enable}",
+          "--setting:boolean:inlayHints.implicitConversions.enable=${setting:inlayHints.implicitConversions.enable}",
+          "--setting:boolean:inlayHints.typeParameters.enable=${setting:inlayHints.typeParameters.enable}",
+          "--setting:boolean:inlayHints.hintsInPatternMatch.enable=${setting:inlayHints.hintsInPatternMatch.enable}",
+          "--setting:boolean:inlayHints.byNameParameters.enable=${setting:inlayHints.byNameParameters.enable}",
+          "--setting:boolean:inlayHints.namedParameters.enable=${setting:inlayHints.namedParameters.enable}",
+          "--setting:boolean:inlayHints.hintsXRayMode.enable=${setting:inlayHints.hintsXRayMode.enable}",
+          "--setting:boolean:inlayHints.closingLabels.enable=${setting:inlayHints.closingLabels.enable}",
+          "--setting:string:scalafmtConfigPath=${setting:scalafmtConfigPath}",
+          "--setting:string:scalafixConfigPath=${setting:scalafixConfigPath}",
+          "--setting:array:scalafixRulesDependencies=${setting:scalafixRulesDependencies}",
+          "--setting:boolean:scalafixLintEnabled=${setting:scalafixLintEnabled}",
+          "--setting:boolean:enableStripMarginOnTypeFormatting=${setting:enableStripMarginOnTypeFormatting}",
+          "--setting:boolean:enableIndentOnPaste=${setting:enableIndentOnPaste}",
+          "--setting:string:javaFormat.eclipseConfigPath=${setting:javaFormat.eclipseConfigPath}",
+          "--setting:string:javaFormat.eclipseProfile=${setting:javaFormat.eclipseProfile}",
+          "--setting:number:worksheetScreenWidth=${setting:worksheetScreenWidth}",
+          "--setting:number:worksheetCancelTimeout=${setting:worksheetCancelTimeout}",
+          "--setting:string:defaultShell=${setting:defaultShell}"
+        ],
+        "auto": true,
+        "settingsSection": "metals",
+        "settings": {
+          "metals": {}
+        },
+        "versionArgs": [
+          "--version"
+        ],
+        "rootMarkers": [
+          {
+            "files": [
+              "build.sbt",
+              "build.sc",
+              "build.mill",
+              "build.mill.scala",
+              "pom.xml",
+              "build.gradle",
+              "build.gradle.kts",
+              "project.scala",
+              "MODULE.bazel",
+              "WORKSPACE"
+            ],
+            "pick": "outermost"
+          },
+          {
+            "files": [
+              ".bsp",
+              ".metals"
+            ],
+            "pick": "outermost"
+          }
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "id": "check-jdk",
+        "title": "%check.title%",
+        "command": {
+          "windows": "${plugin:dir}/runtime/metals.exe",
+          "linux": "${plugin:dir}/runtime/metals"
+        },
+        "args": [
+          "--check",
+          "--jdk=${setting:jdkPath}",
+          "--project-jdk=${setting:projectJdkPath}",
+          "--min-heap=${setting:minHeapMiB}",
+          "--max-heap=${setting:maxHeapMiB}",
+          "--jvm-options=${setting:extraJvmOptions}",
+          "--disable-show-message-request=${setting:disableShowMessageRequest}",
+          "--setting:string:autoImportBuilds=${setting:autoImportBuilds}",
+          "--setting:string:targetBuildTool=${setting:targetBuildTool}",
+          "--setting:boolean:defaultBspToBuildTool=${setting:defaultBspToBuildTool}",
+          "--setting:boolean:bloopSbtAlreadyInstalled=${setting:bloopSbtAlreadyInstalled}",
+          "--setting:string:bloopVersion=${setting:bloopVersion}",
+          "--setting:array:bloopJvmProperties=${setting:bloopJvmProperties}",
+          "--setting:string:sbtScript=${setting:sbtScript}",
+          "--setting:string:millScript=${setting:millScript}",
+          "--setting:string:mavenScript=${setting:mavenScript}",
+          "--setting:string:gradleScript=${setting:gradleScript}",
+          "--setting:string:scalaCliLauncher=${setting:scalaCliLauncher}",
+          "--setting:string:customProjectRoot=${setting:customProjectRoot}",
+          "--setting:string:fallbackScalaVersion=${setting:fallbackScalaVersion}",
+          "--setting:boolean:enableBestEffort=${setting:enableBestEffort}",
+          "--setting:boolean:verboseCompilation=${setting:verboseCompilation}",
+          "--setting:array:excludedPackages=${setting:excludedPackages}",
+          "--setting:object:symbolPrefixes=${setting:symbolPrefixes}",
+          "--setting:boolean:enableSemanticHighlighting=${setting:enableSemanticHighlighting}",
+          "--setting:boolean:superMethodLensesEnabled=${setting:superMethodLensesEnabled}",
+          "--setting:boolean:inlayHints.inferredTypes.enable=${setting:inlayHints.inferredTypes.enable}",
+          "--setting:boolean:inlayHints.implicitArguments.enable=${setting:inlayHints.implicitArguments.enable}",
+          "--setting:boolean:inlayHints.implicitConversions.enable=${setting:inlayHints.implicitConversions.enable}",
+          "--setting:boolean:inlayHints.typeParameters.enable=${setting:inlayHints.typeParameters.enable}",
+          "--setting:boolean:inlayHints.hintsInPatternMatch.enable=${setting:inlayHints.hintsInPatternMatch.enable}",
+          "--setting:boolean:inlayHints.byNameParameters.enable=${setting:inlayHints.byNameParameters.enable}",
+          "--setting:boolean:inlayHints.namedParameters.enable=${setting:inlayHints.namedParameters.enable}",
+          "--setting:boolean:inlayHints.hintsXRayMode.enable=${setting:inlayHints.hintsXRayMode.enable}",
+          "--setting:boolean:inlayHints.closingLabels.enable=${setting:inlayHints.closingLabels.enable}",
+          "--setting:string:scalafmtConfigPath=${setting:scalafmtConfigPath}",
+          "--setting:string:scalafixConfigPath=${setting:scalafixConfigPath}",
+          "--setting:array:scalafixRulesDependencies=${setting:scalafixRulesDependencies}",
+          "--setting:boolean:scalafixLintEnabled=${setting:scalafixLintEnabled}",
+          "--setting:boolean:enableStripMarginOnTypeFormatting=${setting:enableStripMarginOnTypeFormatting}",
+          "--setting:boolean:enableIndentOnPaste=${setting:enableIndentOnPaste}",
+          "--setting:string:javaFormat.eclipseConfigPath=${setting:javaFormat.eclipseConfigPath}",
+          "--setting:string:javaFormat.eclipseProfile=${setting:javaFormat.eclipseProfile}",
+          "--setting:number:worksheetScreenWidth=${setting:worksheetScreenWidth}",
+          "--setting:number:worksheetCancelTimeout=${setting:worksheetCancelTimeout}",
+          "--setting:string:defaultShell=${setting:defaultShell}"
+        ],
+        "shell": false,
+        "in": "terminal",
+        "save": "none"
+      }
+    ]
+  }
+}
